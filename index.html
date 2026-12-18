@@ -27,11 +27,8 @@
       name="twitter:description"
       content="three.js 是一款易用、轻量、跨浏览器的 JavaScript 3D 库。本页收录示例、文档、手册、Wiki 与社区入口。"
     />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23f6f3ec'/><rect x='8' y='8' width='16' height='16' fill='none' stroke='%23181816' stroke-width='1.5'/><path d='M8 8 L24 24 M24 8 L8 24' stroke='%23c2410c' stroke-width='1.5'/></svg>"
-    />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="apple-touch-icon" href="favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://unpkg.com" crossorigin />
@@ -74,21 +71,50 @@
       <div class="topbar__inner">
         <a class="brand" href="#top" aria-label="three.js 首页">
           <span class="brand__mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="22" height="22">
-              <rect
-                x="6"
-                y="6"
-                width="20"
-                height="20"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
+            <svg viewBox="0 0 32 32" width="28" height="28">
+              <polygon
+                class="brand__facet--mid"
+                points="8.15,16 4.5,27.2 16,24.75"
+                fill="currentColor"
+                fill-opacity="0.06"
+              />
+              <polygon
+                class="brand__facet--shade"
+                points="19.65,13.55 16,24.75 27.5,22.3"
+                fill="currentColor"
+                fill-opacity="0.14"
+              />
+              <polygon
+                class="brand__core"
+                points="8.15,16 16,24.75 19.65,13.55"
+                fill="var(--vermilion)"
               />
               <path
-                d="M6 6 L26 26 M26 6 L6 26"
+                class="brand__submesh"
+                d="M9.98 10.4 L13.9 14.78 L15.73 9.18 Z M6.33 21.6 L10.25 25.98 L12.08 20.38 Z M23.58 17.93 L21.75 23.53 L17.83 19.15 Z"
+                fill="none"
                 stroke="currentColor"
-                stroke-width="1.5"
+                stroke-width="0.85"
+                stroke-opacity="0.32"
+                stroke-linejoin="round"
               />
+              <path
+                d="M11.8 4.8 L4.5 27.2 L27.5 22.3 Z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.65"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M8.15 16 L16 24.75 L19.65 13.55 Z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linejoin="round"
+              />
+              <circle cx="11.8" cy="4.8" r="1.35" fill="var(--vermilion)" />
+              <circle cx="4.5" cy="27.2" r="1.35" fill="currentColor" />
+              <circle cx="27.5" cy="22.3" r="1.35" fill="currentColor" />
             </svg>
           </span>
           <span class="brand__name"
@@ -396,6 +422,24 @@
           >
         </div>
         <div class="footer__col footer__col--end">
+          <div class="footer__brand" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="16" height="16">
+              <polygon
+                points="8.15,16 16,24.75 19.65,13.55"
+                fill="var(--vermilion)"
+              />
+              <path
+                d="M11.8 4.8 L4.5 27.2 L27.5 22.3 Z M8.15 16 L16 24.75 L19.65 13.55 Z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span class="brand__name"
+              >three<span class="brand__dot">.</span>js</span
+            >
+          </div>
           <p class="mono">© 2010–2026 three.js authors · MIT License</p>
           <p class="mono dim">
             本页为社区编辑整理，与 mrdoob/three.js 官方无隶属关系。

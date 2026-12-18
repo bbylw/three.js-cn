@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .bg { fill: #f6f3ec; stroke: rgba(24, 24, 22, 0.14); }
+    .facet-light { fill: #fbf9f4; }
+    .facet-mid { fill: #ebe5d6; }
+    .facet-shade { fill: #ddd4be; }
+    .core { fill: #c2410c; }
+    .wire { stroke: #181816; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #181816; stroke: rgba(246, 243, 236, 0.16); }
+      .facet-light { fill: #23221f; }
+      .facet-mid { fill: #2b2a26; }
+      .facet-shade { fill: #35332e; }
+      .core { fill: #ea580c; }
+      .wire { stroke: #f6f3ec; }
+    }
+  </style>
+  <rect class="bg" x="0.75" y="0.75" width="30.5" height="30.5" rx="7" stroke-width="1.5" />
+  <polygon class="facet-light" points="12.4,6.4 9.25,16 19.15,13.9" />
+  <polygon class="facet-mid" points="9.25,16 6.1,25.6 16,23.5" />
+  <polygon class="facet-shade" points="19.15,13.9 16,23.5 25.9,21.4" />
+  <polygon class="core" points="9.25,16 16,23.5 19.15,13.9" />
+  <path
+    class="wire"
+    d="M12.4 6.4 L6.1 25.6 L25.9 21.4 Z"
+    fill="none"
+    stroke-width="1.85"
+    stroke-linejoin="round"
+  />
+  <path
+    class="wire"
+    d="M9.25 16 L16 23.5 L19.15 13.9 Z"
+    fill="none"
+    stroke-width="1.55"
+    stroke-linejoin="round"
+  />
+</svg>

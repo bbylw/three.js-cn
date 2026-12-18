@@ -156,14 +156,33 @@ main:focus {
   gap: 10px;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 20px;
-  letter-spacing: -0.01em;
+  font-variation-settings: "opsz" 32;
+  font-size: 21px;
+  letter-spacing: -0.02em;
   color: var(--ink);
 }
 .brand__mark {
   display: inline-grid;
   place-items: center;
   color: var(--ink);
+}
+.brand__mark svg {
+  transition: transform 0.35s var(--ease);
+}
+.brand__core {
+  transition: fill 0.3s var(--ease);
+}
+.brand__submesh {
+  transition: stroke-opacity 0.3s var(--ease);
+}
+.brand:hover .brand__mark svg {
+  transform: rotate(9deg) scale(1.05);
+}
+.brand:hover .brand__core {
+  fill: var(--vermilion-soft);
+}
+.brand:hover .brand__submesh {
+  stroke-opacity: 0.65;
 }
 .brand__dot {
   color: var(--vermilion);
@@ -1034,6 +1053,18 @@ section {
 .footer__col a:hover {
   color: var(--vermilion);
 }
+.footer__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-variation-settings: "opsz" 24;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
 .footer__col--end p {
   margin: 0 0 6px;
   font-size: 12px;
@@ -1074,7 +1105,8 @@ section {
   .badge:hover,
   .btn:hover,
   .res:hover .res__icon,
-  .feature:hover .feature__icon {
+  .feature:hover .feature__icon,
+  .brand:hover .brand__mark svg {
     transform: none;
   }
   html {
