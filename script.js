@@ -424,7 +424,7 @@ function initHero() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.82;
+  renderer.toneMappingExposure = 0.7;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -434,8 +434,8 @@ function initHero() {
   camera.lookAt(0, 0, 0);
 
   // ---------- Lights: editorial warm key + cool fill + rim ----------
-  scene.add(new THREE.AmbientLight(0xfff4e0, 0.38));
-  const key = new THREE.DirectionalLight(0xffe6b8, 0.5);
+  scene.add(new THREE.AmbientLight(0xfff4e0, 0.32));
+  const key = new THREE.DirectionalLight(0xffe6b8, 0.34);
   key.position.set(2.4, 4.2, 2.2);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -446,10 +446,10 @@ function initHero() {
   key.shadow.camera.top = 3;
   key.shadow.camera.bottom = -3;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xb8c4ee, 0.26);
+  const fill = new THREE.DirectionalLight(0xb8c4ee, 0.2);
   fill.position.set(-2.2, 2.0, 1.0);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xffd9a0, 0.16);
+  const rim = new THREE.DirectionalLight(0xffd9a0, 0.12);
   rim.position.set(0, 1.2, -2.6);
   scene.add(rim);
 
@@ -976,7 +976,7 @@ function initHero() {
   function makeStack(tex, sign, h, y) {
     const m = new THREE.Mesh(
       new THREE.BoxGeometry(PW, h, PD),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96 }),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 1.0 }),
     );
     m.position.set((sign * PW) / 2, y, 0);
     m.rotation.z = -sign * OPEN;
@@ -1017,7 +1017,7 @@ function initHero() {
   function makeLeafMaterial(frontTex, backTex) {
     const mat = new THREE.MeshStandardMaterial({
       map: frontTex,
-      roughness: 0.95,
+      roughness: 1.0,
       metalness: 0.0,
       side: THREE.DoubleSide,
     });
@@ -1079,9 +1079,9 @@ function initHero() {
         .replace(
           "#include <opaque_fragment>",
           `
-          float shade = 1.0 - 0.16 * smoothstep(0.0, 0.14, vCurl);
+          float shade = 1.0 - 0.18 * smoothstep(0.0, 0.14, vCurl);
           float spineShade = smoothstep(0.0, 0.06, vMapUv.x);
-          shade *= mix(0.88, 1.0, spineShade);
+          shade *= mix(0.86, 1.0, spineShade);
           outgoingLight *= shade;
           #include <opaque_fragment>
           `,
