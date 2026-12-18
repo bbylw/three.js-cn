@@ -289,8 +289,8 @@ function renderFeatures() {
   const host = $("#features-grid");
   if (!host) return;
   host.innerHTML = FEATURES.map(
-    (f) => `
-      <article class="feature" data-reveal>
+    (f, i) => `
+      <article class="feature" data-reveal style="--d:${i * 70}ms">
         <div class="feature__no">№ ${f.no}</div>
         <div class="feature__icon">${iconSVG(f.icon, 28)}</div>
         <h3 class="feature__title">${f.title}</h3>
@@ -305,8 +305,8 @@ function renderResources() {
   const host = $("#resources-grid");
   if (!host) return;
   host.innerHTML = SECTIONS.map(
-    (s) => `
-      <a class="res" href="${s.url}" target="_blank" rel="noopener" data-reveal>
+    (s, i) => `
+      <a class="res" href="${s.url}" target="_blank" rel="noopener" data-reveal style="--d:${i * 50}ms">
         <div class="res__no">№ ${s.no}</div>
         <div class="res__icon">${iconSVG(s.icon, 28)}</div>
         <h3 class="res__title">${s.title}</h3>
@@ -1218,6 +1218,7 @@ function initHero() {
       uniform float uTime;
       uniform float uPixel;
       varying float vAlpha;
+      varying float vSeed;
       void main() {
         vec3 p = position;
         // gentle horizontal drift (gust from right to left)
@@ -1229,15 +1230,20 @@ function initHero() {
         gl_Position = projectionMatrix * mv;
         gl_PointSize = (4.0 + aSeed * 5.0) * uPixel * (140.0 / -mv.z);
         vAlpha = 0.08 + 0.16 * aSeed;
+        vSeed = aSeed;
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uTime;
       varying float vAlpha;
+      varying float vSeed;
       void main() {
         vec2 uv = gl_PointCoord - 0.5;
         float d = length(uv);
         float a = smoothstep(0.5, 0.0, d);
-        gl_FragColor = vec4(vec3(1.0, 0.96, 0.86), a * vAlpha);
+        // slow twinkle so the dust catches the light unevenly
+        float twinkle = 0.72 + 0.28 * sin(uTime * 0.9 + vSeed * 24.0);
+        gl_FragColor = vec4(vec3(1.0, 0.96, 0.86), a * vAlpha * twinkle);
       }
     `,
   });
@@ -1278,6 +1284,24 @@ function initHero() {
   );
   heroIO.observe(canvas);
 
+  // Subtle pointer parallax: the camera leans toward the cursor
+  const parallax = { x: 0, y: 0, tx: 0, ty: 0 };
+  const stage = canvas.closest(".hero__stage") || canvas;
+  const onPointerMove = (event) => {
+    const rect = stage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    parallax.tx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+    parallax.ty = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+  };
+  const onPointerLeave = () => {
+    parallax.tx = 0;
+    parallax.ty = 0;
+  };
+  if (!reduceMotion) {
+    stage.addEventListener("pointermove", onPointerMove, { passive: true });
+    stage.addEventListener("pointerleave", onPointerLeave);
+  }
+
   // ---------- Main animation loop ----------
   const start = performance.now();
   function tick(now) {
@@ -1290,6 +1314,12 @@ function initHero() {
     // barely-there breathing sway so the book feels alive, not spinning
     book.rotation.y = Math.sin(t * 0.18) * 0.02;
     book.position.y = -0.02 + Math.sin(t * 0.5) * 0.006;
+    // ease the camera toward the pointer
+    parallax.x += (parallax.tx - parallax.x) * 0.06;
+    parallax.y += (parallax.ty - parallax.y) * 0.06;
+    camera.position.x = parallax.x * 0.28;
+    camera.position.y = 1.9 - parallax.y * 0.14;
+    camera.lookAt(0, 0, 0);
     renderer.render(scene, camera);
   }
   if (reduceMotion) {
@@ -1302,6 +1332,8 @@ function initHero() {
   window.addEventListener("pagehide", () => {
     ro.disconnect();
     heroIO.disconnect();
+    stage.removeEventListener("pointermove", onPointerMove);
+    stage.removeEventListener("pointerleave", onPointerLeave);
     renderer.dispose();
     [
       leftCover,
@@ -1327,8 +1359,8 @@ function renderShowcase() {
   const host = $("#showcase-grid");
   if (!host) return;
   host.innerHTML = SHOWCASE.map(
-    (d) => `
-      <article class="demo" data-demo="${d.id}" data-reveal>
+    (d, i) => `
+      <article class="demo" data-demo="${d.id}" data-reveal style="--d:${i * 80}ms">
         <div class="demo__stage">
           <div class="demo__placeholder">awaiting viewport</div>
           <canvas class="demo__canvas" role="img" aria-label="${d.title} 实时演示"></canvas>
@@ -1898,6 +1930,27 @@ function setupShowcase() {
   cards.forEach((c) => io.observe(c));
 }
 
+/* ---------- Topbar shadow on scroll ---------- */
+function setupTopbar() {
+  const topbar = $(".topbar");
+  if (!topbar) return;
+  let ticking = false;
+  const update = () => {
+    topbar.classList.toggle("is-scrolled", window.scrollY > 8);
+    ticking = false;
+  };
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    },
+    { passive: true },
+  );
+  update();
+}
+
 /* ---------- Init ---------- */
 function safeInit(name, fn) {
   try {
@@ -1914,6 +1967,7 @@ function init() {
   renderCode();
   setupCopy();
   setupReveal();
+  setupTopbar();
   safeInit("hero", initHero);
   safeInit("showcase", setupShowcase);
 }
