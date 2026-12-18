@@ -344,6 +344,7 @@ function setupCopy() {
 
 async function copyText(text, btn) {
   const label = btn.querySelector("span");
+  const status = $("#copy-status");
   const original = label ? label.textContent : "复制";
   try {
     if (navigator.clipboard && window.isSecureContext) {
@@ -351,6 +352,7 @@ async function copyText(text, btn) {
     } else {
       legacyCopy(text);
     }
+    if (status) status.textContent = "已复制到剪贴板";
     if (label) label.textContent = "已复制";
     btn.classList.add("is-copied");
     setTimeout(() => {
@@ -359,6 +361,7 @@ async function copyText(text, btn) {
     }, 1600);
   } catch (e) {
     legacyCopy(text);
+    if (status) status.textContent = "已复制到剪贴板";
     if (label) label.textContent = "已复制";
     setTimeout(() => (label.textContent = original), 1600);
   }
@@ -1241,6 +1244,16 @@ function initHero() {
   const motes = new THREE.Points(moteGeo, moteMat);
   scene.add(motes);
 
+  // reduced motion: hold one leaf caught mid-turn, the rest at rest
+  function drawStatic() {
+    leaves.forEach((leaf) => {
+      const mid = leaf.i === 2;
+      leaf.pivot.rotation.z = (mid ? 0.5 : 0) * Math.PI;
+      leaf.mat.userData.uFlight.value = mid ? 1 : 0;
+    });
+    renderer.render(scene, camera);
+  }
+
   // ---------- Resize ----------
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -1249,39 +1262,46 @@ function initHero() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    if (reduceMotion) drawStatic();
   }
   resize();
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
 
+  // Pause rendering while the hero canvas is off screen
+  let isVisible = true;
+  const heroIO = new IntersectionObserver(
+    (entries) => {
+      isVisible = entries[0].isIntersecting;
+    },
+    { threshold: 0.01 },
+  );
+  heroIO.observe(canvas);
+
   // ---------- Main animation loop ----------
   const start = performance.now();
   function tick(now) {
+    if (reduceMotion) return;
+    requestAnimationFrame(tick);
+    if (!isVisible) return;
     const t = (now - start) * 0.001;
-
-    if (!reduceMotion) {
-      updateLeaves(t);
-      moteMat.uniforms.uTime.value = t;
-      // barely-there breathing sway so the book feels alive, not spinning
-      book.rotation.y = Math.sin(t * 0.18) * 0.02;
-      book.position.y = -0.02 + Math.sin(t * 0.5) * 0.006;
-    } else {
-      // reduced motion: hold one leaf caught mid-turn, the rest at rest
-      leaves.forEach((leaf) => {
-        const mid = leaf.i === 2;
-        leaf.pivot.rotation.z = (mid ? 0.5 : 0) * Math.PI;
-        leaf.mat.userData.uFlight.value = mid ? 1 : 0;
-      });
-    }
-
+    updateLeaves(t);
+    moteMat.uniforms.uTime.value = t;
+    // barely-there breathing sway so the book feels alive, not spinning
+    book.rotation.y = Math.sin(t * 0.18) * 0.02;
+    book.position.y = -0.02 + Math.sin(t * 0.5) * 0.006;
     renderer.render(scene, camera);
+  }
+  if (reduceMotion) {
+    renderer.render(scene, camera);
+  } else {
     requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
 
   // ---------- Cleanup ----------
-  window.addEventListener("beforeunload", () => {
+  window.addEventListener("pagehide", () => {
     ro.disconnect();
+    heroIO.disconnect();
     renderer.dispose();
     [
       leftCover,
@@ -1311,7 +1331,7 @@ function renderShowcase() {
       <article class="demo" data-demo="${d.id}" data-reveal>
         <div class="demo__stage">
           <div class="demo__placeholder">awaiting viewport</div>
-          <canvas class="demo__canvas" aria-label="${d.title} 实时演示"></canvas>
+          <canvas class="demo__canvas" role="img" aria-label="${d.title} 实时演示"></canvas>
         </div>
         <div class="demo__body">
           <div class="demo__heading">
@@ -1823,10 +1843,14 @@ function setupShowcase() {
         console.error("showcase update failed", e);
       }
     });
-    raf = requestAnimationFrame(loop);
+    raf = active.size ? requestAnimationFrame(loop) : 0;
   }
 
-  if (!reduced) raf = requestAnimationFrame(loop);
+  function startLoop() {
+    if (reduced || raf) return;
+    last = performance.now();
+    raf = requestAnimationFrame(loop);
+  }
 
   const io = new IntersectionObserver(
     (entries) => {
@@ -1841,10 +1865,15 @@ function setupShowcase() {
             if (!builder) return;
             try {
               const ctx = builder(canvas);
-              const ro = new ResizeObserver(() => ctx.resize());
+              const ro = new ResizeObserver(() => {
+                ctx.resize();
+                if (reduced) ctx.update(performance.now(), 0);
+              });
               ro.observe(canvas);
               active.set(id, { ...ctx, ro });
               if (ph) ph.style.display = "none";
+              if (reduced) ctx.update(performance.now(), 0);
+              else startLoop();
             } catch (e) {
               console.error("showcase init failed", e);
             }
@@ -1856,6 +1885,10 @@ function setupShowcase() {
             ctx.dispose();
             active.delete(id);
             if (ph) ph.style.display = "";
+            if (!active.size && raf) {
+              cancelAnimationFrame(raf);
+              raf = 0;
+            }
           }
         }
       });
@@ -1866,6 +1899,14 @@ function setupShowcase() {
 }
 
 /* ---------- Init ---------- */
+function safeInit(name, fn) {
+  try {
+    fn();
+  } catch (e) {
+    console.error(`${name} init failed`, e);
+  }
+}
+
 function init() {
   renderFeatures();
   renderShowcase();
@@ -1873,8 +1914,8 @@ function init() {
   renderCode();
   setupCopy();
   setupReveal();
-  initHero();
-  setupShowcase();
+  safeInit("hero", initHero);
+  safeInit("showcase", setupShowcase);
 }
 
 if (document.readyState === "loading") {

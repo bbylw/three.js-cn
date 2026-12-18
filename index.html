@@ -3,9 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f3ec" />
+    <meta name="color-scheme" content="light" />
     <title>three.js — 跨浏览器 3D 库的现代入口</title>
     <meta
       name="description"
+      content="three.js 是一款易用、轻量、跨浏览器的 JavaScript 3D 库。本页收录示例、文档、手册、Wiki 与社区入口。"
+    />
+    <link rel="canonical" href="https://threejs.ndjp.net/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://threejs.ndjp.net/" />
+    <meta property="og:title" content="three.js — 跨浏览器 3D 库的现代入口" />
+    <meta
+      property="og:description"
+      content="three.js 是一款易用、轻量、跨浏览器的 JavaScript 3D 库。本页收录示例、文档、手册、Wiki 与社区入口。"
+    />
+    <meta property="og:locale" content="zh_CN" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="three.js — 跨浏览器 3D 库的现代入口" />
+    <meta
+      name="twitter:description"
       content="three.js 是一款易用、轻量、跨浏览器的 JavaScript 3D 库。本页收录示例、文档、手册、Wiki 与社区入口。"
     />
     <link
@@ -15,11 +32,20 @@
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..900&family=Inter+Tight:wght@300..700&family=JetBrains+Mono:wght@400..600&family=Noto+Serif+SC:wght@400..700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
+    <noscript>
+      <style>
+        [data-reveal] {
+          opacity: 1 !important;
+          transform: none !important;
+        }
+      </style>
+    </noscript>
     <script type="importmap">
       {
         "imports": {
@@ -30,6 +56,7 @@
     </script>
   </head>
   <body>
+    <a class="skip-link" href="#top">跳到主要内容</a>
     <div class="grain" aria-hidden="true"></div>
 
     <header class="topbar" data-reveal>
@@ -69,7 +96,7 @@
       </div>
     </header>
 
-    <main id="top">
+    <main id="top" tabindex="-1">
       <!-- HERO -->
       <section class="hero" data-reveal>
         <div class="hero__grid">
@@ -295,6 +322,12 @@
       </div>
     </footer>
 
+    <span
+      id="copy-status"
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+    ></span>
     <script type="module" src="script.js"></script>
   </body>
 </html>
