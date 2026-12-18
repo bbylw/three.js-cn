@@ -229,6 +229,15 @@ function highlightJS(src) {
     "async",
     "await",
   ]);
+  const TYPES = new Set([
+    "THREE",
+    "PerspectiveCamera",
+    "Scene",
+    "BoxGeometry",
+    "MeshNormalMaterial",
+    "Mesh",
+    "WebGLRenderer",
+  ]);
   let i = 0;
   while (i < src.length) {
     const c = src[i];
@@ -269,6 +278,8 @@ function highlightJS(src) {
         const isFn = src[i + word.length] === "(";
         if (KEYWORDS.has(word)) {
           tokens.push(`<span class="tk-k">${word}</span>`);
+        } else if (TYPES.has(word)) {
+          tokens.push(`<span class="tk-t">${word}</span>`);
         } else if (isFn) {
           tokens.push(`<span class="tk-f">${word}</span>`);
         } else {
@@ -306,7 +317,7 @@ function renderResources() {
   if (!host) return;
   host.innerHTML = SECTIONS.map(
     (s, i) => `
-      <a class="res" href="${s.url}" target="_blank" rel="noopener" data-reveal style="--d:${i * 50}ms">
+      <a class="res" href="${s.url}" target="_blank" rel="noopener noreferrer" data-reveal style="--d:${i * 50}ms">
         <div class="res__no">№ ${s.no}</div>
         <div class="res__icon">${iconSVG(s.icon, 28)}</div>
         <h3 class="res__title">${s.title}</h3>
@@ -321,7 +332,16 @@ function renderResources() {
 /* ---------- Render code ---------- */
 function renderCode() {
   const host = $("#code-block");
-  if (host) host.innerHTML = highlightJS(CODE_SAMPLE);
+  if (host) {
+    const highlighted = highlightJS(CODE_SAMPLE);
+    host.innerHTML = highlighted
+      .split("\n")
+      .map(
+        (line, idx) =>
+          `<span class="code__line"><span class="code__ln" aria-hidden="true">${idx + 1}</span>${line}</span>`,
+      )
+      .join("");
+  }
   const cmd = $("#clone-cmd");
   if (cmd) cmd.innerHTML = `<span class="prompt">$</span>${CLONE_CMD}`;
 }
@@ -342,29 +362,43 @@ function setupCopy() {
   }
 }
 
+const copyTimers = new WeakMap();
+
 async function copyText(text, btn) {
   const label = btn.querySelector("span");
   const status = $("#copy-status");
-  const original = label ? label.textContent : "复制";
+  if (!btn.dataset.copyOrig) {
+    btn.dataset.copyOrig = label ? label.textContent : "复制";
+  }
+  const original = btn.dataset.copyOrig;
+  const prevTimer = copyTimers.get(btn);
+  if (prevTimer) clearTimeout(prevTimer);
+
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
     } else {
       legacyCopy(text);
     }
-    if (status) status.textContent = "已复制到剪贴板";
-    if (label) label.textContent = "已复制";
-    btn.classList.add("is-copied");
+  } catch (e) {
+    legacyCopy(text);
+  }
+
+  if (status) {
+    status.textContent = "";
+    requestAnimationFrame(() => {
+      status.textContent = "已复制到剪贴板";
+    });
+  }
+  if (label) label.textContent = "已复制";
+  btn.classList.add("is-copied");
+  copyTimers.set(
+    btn,
     setTimeout(() => {
       if (label) label.textContent = original;
       btn.classList.remove("is-copied");
-    }, 1600);
-  } catch (e) {
-    legacyCopy(text);
-    if (status) status.textContent = "已复制到剪贴板";
-    if (label) label.textContent = "已复制";
-    setTimeout(() => (label.textContent = original), 1600);
-  }
+    }, 1600),
+  );
 }
 
 function legacyCopy(text) {
@@ -403,10 +437,10 @@ function setupReveal() {
 }
 
 /* ---------- Hero scene: Open Book of "On Liberty" (J. S. Mill) ----------
-   Lying open on a table, slight V. A gust of wind ripples the pages —
-   multiple leaves lift in cascading phases, each leaf bending through
-   the air with a soft curl. Leather cover with gilt lettering, cream
-   paper with real Chapter I prose, vermilion ribbon bookmark.
+   Hardcover volume resting solidly on a walnut table. Curved page blocks
+   with striated paper edges, woven headbands, draped silk ribbon,
+   arc-length-preserving page-turn physics with diagonal corner peel,
+   matching curved depth-map shadows, and organic reading choreography.
 */
 function initHero() {
   const canvas = $("#hero-canvas");
@@ -424,65 +458,125 @@ function initHero() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.7;
+  renderer.toneMappingExposure = 0.72;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  camera.position.set(0, 1.9, 2.9);
-  camera.lookAt(0, 0, 0);
+  camera.position.set(0, 1.94, 3.22);
+  camera.lookAt(0, 0.02, 0.04);
 
   // ---------- Lights: editorial warm key + cool fill + rim ----------
   scene.add(new THREE.AmbientLight(0xfff4e0, 0.32));
-  const key = new THREE.DirectionalLight(0xffe6b8, 0.34);
-  key.position.set(2.4, 4.2, 2.2);
+  const key = new THREE.DirectionalLight(0xffe6b8, 0.36);
+  key.position.set(2.3, 4.1, 2.1);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.bias = -0.0005;
-  key.shadow.normalBias = 0.02;
-  key.shadow.camera.left = -3;
-  key.shadow.camera.right = 3;
-  key.shadow.camera.top = 3;
-  key.shadow.camera.bottom = -3;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.bias = -0.0003;
+  key.shadow.normalBias = 0.012;
+  key.shadow.radius = 2.8;
+  key.shadow.camera.near = 0.5;
+  key.shadow.camera.far = 12;
+  key.shadow.camera.left = -1.75;
+  key.shadow.camera.right = 1.75;
+  key.shadow.camera.top = 1.75;
+  key.shadow.camera.bottom = -1.75;
   scene.add(key);
+
   const fill = new THREE.DirectionalLight(0xb8c4ee, 0.2);
   fill.position.set(-2.2, 2.0, 1.0);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xffd9a0, 0.12);
+
+  const rim = new THREE.DirectionalLight(0xffd9a0, 0.13);
   rim.position.set(0, 1.2, -2.6);
   scene.add(rim);
 
-  // ---------- Soft shadow on a virtual ground ----------
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(8, 8),
-    new THREE.ShadowMaterial({ opacity: 0.42 }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.28;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  // ---------- Grounded physical dimensions ----------
+  const TABLE_Y = -0.18;
+  const PW = 1.02;
+  const PD = 1.44;
+  const COVER_H = 0.028;
+  const COVER_OVERHANG = 0.045;
+  const GUTTER_HEIGHT = 0.042;
+  const N = 5;
+  const LEAF_GAP = 0.0024;
+  const GUTTER_TOP_Y = COVER_H + GUTTER_HEIGHT + 0.002;
 
-  // a faint warm "table" surface — gives the book something to rest on
+  // ---------- Procedural matte walnut table + shadow catcher ----------
+  function makeWalnutTableTexture() {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 512;
+    const g = c.getContext("2d");
+
+    g.fillStyle = "#20160f";
+    g.fillRect(0, 0, 512, 512);
+
+    // subtle horizontal walnut grain lines
+    for (let y = 0; y < 512; y += 2) {
+      const wave = Math.sin(y * 0.045) * 0.5 + 0.5;
+      const alpha = 0.035 + wave * 0.045;
+      g.fillStyle =
+        y % 4 === 0
+          ? `rgba(14, 9, 5, ${alpha})`
+          : `rgba(54, 36, 22, ${alpha * 0.85})`;
+      g.fillRect(0, y, 512, 1.5);
+    }
+
+    // fine wood pores
+    g.globalAlpha = 0.07;
+    for (let i = 0; i < 650; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const len = 12 + Math.random() * 36;
+      g.fillStyle = Math.random() < 0.5 ? "#120b06" : "#342315";
+      g.fillRect(x, y, len, 1);
+    }
+    g.globalAlpha = 1;
+
+    // wide soft radial vignette
+    const vg = g.createRadialGradient(256, 256, 40, 256, 256, 380);
+    vg.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vg.addColorStop(0.65, "rgba(12, 8, 5, 0.28)");
+    vg.addColorStop(1, "rgba(8, 5, 3, 0.62)");
+    g.fillStyle = vg;
+    g.fillRect(0, 0, 512, 512);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  const tableTex = makeWalnutTableTexture();
   const table = new THREE.Mesh(
     new THREE.PlaneGeometry(8, 8),
     new THREE.MeshStandardMaterial({
-      color: 0x2a1f15,
-      roughness: 0.95,
+      map: tableTex,
+      roughness: 1.0,
       metalness: 0.0,
     }),
   );
   table.rotation.x = -Math.PI / 2;
-  table.position.y = -0.281;
+  table.position.y = TABLE_Y - 0.001;
   table.receiveShadow = true;
   scene.add(table);
 
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(8, 8),
+    new THREE.ShadowMaterial({ opacity: 0.48 }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = TABLE_Y + 0.0005;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
   /* =================================================================
-     Page texture factory — "On Liberty" by John Stuart Mill
-     Four page kinds: cover, frontispiece, chapter-opener, text.
-     Each canvas = cream paper + ink rule + drop cap + real prose.
+     Page texture factory — "On Liberty" by John Stuart Mill (1859)
+     Distinct recto & verso spreads with running headers, mirrored
+     editorial margins, drop caps, and warm matte cream paper stock.
      ================================================================= */
-  // ---- Real text blocks from "On Liberty" (1859) — public domain ----
   const TEXTS = {
     chapter: [
       "THE subject of this Essay is not the so-called",
@@ -543,14 +637,62 @@ function initHero() {
       "interest, the censors of public vice, and the",
       "advocates of public virtue.",
     ],
+    text4: [
+      "The only purpose for which power can be rightfully",
+      "exercised over any member of a civilized community,",
+      "against his will, is to prevent harm to others.",
+      "His own good, either physical or moral, is not a",
+      "sufficient warrant.",
+      "",
+      "Over himself, over his own body and mind, the",
+      "individual is sovereign. That is, perhaps, hardly",
+      "necessary to say, that this doctrine is meant to",
+      "apply only to human beings in the maturity of",
+      "their faculties.",
+    ],
+    text5: [
+      "Truth gains more even by the errors of one who,",
+      "with due study and preparation, thinks for himself,",
+      "than by the true opinions of those who only hold",
+      "them because they do not suffer themselves to",
+      "think.",
+      "",
+      "Not that it is solely, or chiefly, to form great",
+      "thinkers, that freedom of thinking is required.",
+      "On the contrary, it is as much and even more",
+      "indispensable, to enable average human beings to",
+      "attain the mental stature which they are capable of.",
+    ],
+    text6: [
+      "It is not because men's desires are strong that",
+      "they act ill; it is because their consciences are",
+      "weak. There is no natural connexion between strong",
+      "impulses and a weak conscience.",
+      "",
+      "A people, it appears, may be progressive for a",
+      "certain length of time, and then stop: when does",
+      "it stop? When it ceases to possess individuality.",
+      "Whatever crushes individuality is despotism, by",
+      "whatever name it may be called.",
+    ],
   };
 
   const PAGE_W = 512;
   const PAGE_H = 720;
 
-  // Paper grain — shared so all pages feel like the same paper stock
+  const pagePaintJobs = [];
+  function createPaintedPageTexture(paintFn) {
+    const c = document.createElement("canvas");
+    c.width = PAGE_W;
+    c.height = PAGE_H;
+    const g = c.getContext("2d");
+    paintFn(g);
+    const tex = textureFromCanvas(c);
+    pagePaintJobs.push({ g, tex, paintFn });
+    return tex;
+  }
+
   function paintPaperBase(g) {
-    // soft warm gradient (top to bottom)
     const grad = g.createLinearGradient(0, 0, 0, PAGE_H);
     grad.addColorStop(0, "#f4ecd4");
     grad.addColorStop(0.5, "#efe4c6");
@@ -560,18 +702,17 @@ function initHero() {
 
     // fiber / pulp grain
     g.globalAlpha = 0.06;
-    for (let i = 0; i < 1800; i++) {
+    for (let i = 0; i < 1600; i++) {
       g.fillStyle =
         Math.random() < 0.5
           ? "rgba(120, 90, 50, 0.5)"
           : "rgba(50, 35, 20, 0.4)";
       g.fillRect(Math.random() * PAGE_W, Math.random() * PAGE_H, 1, 1);
     }
-    // longer paper fibers
     g.globalAlpha = 0.04;
     g.strokeStyle = "rgba(80, 60, 30, 0.5)";
     g.lineWidth = 0.6;
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 70; i++) {
       g.beginPath();
       const x = Math.random() * PAGE_W;
       const y = Math.random() * PAGE_H;
@@ -582,9 +723,9 @@ function initHero() {
     }
     g.globalAlpha = 1;
 
-    // foxing spots — tiny age stains
-    g.globalAlpha = 0.1;
-    for (let i = 0; i < 14; i++) {
+    // foxing spots — subtle age stains
+    g.globalAlpha = 0.09;
+    for (let i = 0; i < 12; i++) {
       const r = 4 + Math.random() * 14;
       const x = Math.random() * PAGE_W;
       const y = Math.random() * PAGE_H;
@@ -599,8 +740,7 @@ function initHero() {
     g.globalAlpha = 1;
   }
 
-  // Top + bottom ink rules + vermilion margin line
-  function paintMargins(g) {
+  function paintMargins(g, side = "recto", runningHeader = "") {
     g.strokeStyle = "rgba(50, 32, 18, 0.32)";
     g.lineWidth = 1.4;
     g.beginPath();
@@ -609,447 +749,765 @@ function initHero() {
     g.moveTo(48, PAGE_H - 54);
     g.lineTo(PAGE_W - 48, PAGE_H - 54);
     g.stroke();
-    g.strokeStyle = "rgba(194, 65, 12, 0.45)";
+
+    // Vermilion editorial rule on the outer margin
+    const ruleX = side === "verso" ? PAGE_W - 70 : 70;
+    g.strokeStyle = "rgba(194, 65, 12, 0.42)";
     g.lineWidth = 1;
     g.beginPath();
-    g.moveTo(76, 76);
-    g.lineTo(76, PAGE_H - 76);
+    g.moveTo(ruleX, 74);
+    g.lineTo(ruleX, PAGE_H - 74);
     g.stroke();
+
+    if (runningHeader) {
+      g.font = "10px 'JetBrains Mono', monospace";
+      g.fillStyle = "rgba(50, 32, 18, 0.5)";
+      g.textAlign = "center";
+      g.textBaseline = "alphabetic";
+      g.fillText(runningHeader, PAGE_W / 2, 42);
+    }
   }
 
-  // Page number footer
   function paintPageNumber(g, n) {
     g.font = "12px 'JetBrains Mono', monospace";
     g.fillStyle = "rgba(50, 32, 18, 0.6)";
     g.textAlign = "center";
+    g.textBaseline = "alphabetic";
     g.fillText("— " + n + " —", PAGE_W / 2, PAGE_H - 30);
   }
 
-  // Cover — deep oxblood leather with gilt decoration
-  function makeCoverTexture() {
-    const c = document.createElement("canvas");
-    c.width = PAGE_W;
-    c.height = PAGE_H;
-    const g = c.getContext("2d");
-
-    // leather base — dark oxblood gradient
-    const lg = g.createLinearGradient(0, 0, 0, PAGE_H);
-    lg.addColorStop(0, "#3a160c");
-    lg.addColorStop(0.5, "#4a1c0e");
-    lg.addColorStop(1, "#2c1008");
-    g.fillStyle = lg;
-    g.fillRect(0, 0, PAGE_W, PAGE_H);
-
-    // leather grain
-    g.globalAlpha = 0.18;
-    for (let i = 0; i < 2600; i++) {
-      const a = Math.random() * 0.6 + 0.2;
-      g.fillStyle =
-        Math.random() < 0.5
-          ? "rgba(80, 30, 14, " + a + ")"
-          : "rgba(20, 6, 2, " + a + ")";
-      g.fillRect(Math.random() * PAGE_W, Math.random() * PAGE_H, 1, 1);
-    }
-    g.globalAlpha = 1;
-
-    // pressed-leather pebble pattern (very subtle)
-    g.globalAlpha = 0.06;
-    for (let y = 0; y < PAGE_H; y += 18) {
-      for (let x = 0; x < PAGE_W; x += 18) {
-        const r = 6 + Math.random() * 3;
-        const rg = g.createRadialGradient(x, y, 0, x, y, r);
-        rg.addColorStop(0, "rgba(0, 0, 0, 0.3)");
-        rg.addColorStop(1, "rgba(255, 255, 255, 0)");
-        g.fillStyle = rg;
-        g.beginPath();
-        g.arc(x, y, r, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-    g.globalAlpha = 1;
-
-    // gilt decorative frame (outer + inner)
-    g.strokeStyle = "rgba(218, 165, 32, 0.85)";
-    g.lineWidth = 2.4;
-    g.strokeRect(36, 36, PAGE_W - 72, PAGE_H - 72);
-    g.lineWidth = 0.8;
-    g.strokeRect(50, 50, PAGE_W - 100, PAGE_H - 100);
-
-    // corner ornaments (small diamonds)
-    function diamond(x, y) {
-      g.save();
-      g.translate(x, y);
-      g.fillStyle = "rgba(218, 165, 32, 0.9)";
-      g.beginPath();
-      g.moveTo(0, -6);
-      g.lineTo(6, 0);
-      g.lineTo(0, 6);
-      g.lineTo(-6, 0);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = "rgba(255, 220, 130, 0.7)";
-      g.lineWidth = 0.6;
-      g.beginPath();
-      g.moveTo(0, -3);
-      g.lineTo(3, 0);
-      g.lineTo(0, 3);
-      g.lineTo(-3, 0);
-      g.closePath();
-      g.stroke();
-      g.restore();
-    }
-    diamond(50, 50);
-    diamond(PAGE_W - 50, 50);
-    diamond(50, PAGE_H - 50);
-    diamond(PAGE_W - 50, PAGE_H - 50);
-
-    // small rule under title
-    g.strokeStyle = "rgba(218, 165, 32, 0.7)";
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(PAGE_W / 2 - 80, 320);
-    g.lineTo(PAGE_W / 2 + 80, 320);
-    g.stroke();
-
-    // Title — ON LIBERTY (gilt)
-    g.textAlign = "center";
-    g.fillStyle = "rgba(218, 165, 32, 1)";
-    g.font = "bold 56px 'Fraunces', 'Times New Roman', serif";
-    g.fillText("ON", PAGE_W / 2, 240);
-    g.font = "bold 72px 'Fraunces', 'Times New Roman', serif";
-    g.fillText("LIBERTY", PAGE_W / 2, 320);
-
-    // decorative flourish
-    g.fillStyle = "rgba(218, 165, 32, 0.8)";
-    g.font = "20px serif";
-    g.fillText("❦  ❦  ❦", PAGE_W / 2, 360);
-
-    // Author
-    g.font = "italic 28px 'Fraunces', 'Times New Roman', serif";
-    g.fillStyle = "rgba(218, 165, 32, 0.92)";
-    g.fillText("John Stuart Mill", PAGE_W / 2, 460);
-
-    // small rule
-    g.strokeStyle = "rgba(218, 165, 32, 0.7)";
-    g.beginPath();
-    g.moveTo(PAGE_W / 2 - 50, 490);
-    g.lineTo(PAGE_W / 2 + 50, 490);
-    g.stroke();
-
-    // Publisher
-    g.font = "12px 'JetBrains Mono', monospace";
-    g.fillStyle = "rgba(218, 165, 32, 0.8)";
-    g.fillText("LONDON · 1859", PAGE_W / 2, 530);
-
-    // gilt edge — top/bottom thin bands
-    g.fillStyle = "rgba(218, 165, 32, 0.65)";
-    g.fillRect(36, 28, PAGE_W - 72, 1.5);
-    g.fillRect(36, PAGE_H - 29.5, PAGE_W - 72, 1.5);
-
+  function textureFromCanvas(c) {
     const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  // Text page — body text with optional drop cap
-  function makeTextTexture({
-    text,
-    dropCap = null,
-    pageNo = 1,
-    indent = false,
-  }) {
-    const c = document.createElement("canvas");
-    c.width = PAGE_W;
-    c.height = PAGE_H;
-    const g = c.getContext("2d");
-
-    paintPaperBase(g);
-    paintMargins(g);
-
-    // text block
-    const left = 90;
-    const right = PAGE_W - 48;
-    const top = 100;
-    const lineH = 22;
-    const bodyW = right - left;
-
-    g.font = "16px 'Georgia', 'Noto Serif SC', serif";
-    g.fillStyle = "rgba(28, 18, 10, 0.85)";
-    g.textBaseline = "top";
-
-    let y = top;
-    let firstLineUsed = !dropCap;
-
-    text.forEach((line, i) => {
-      if (line === "") {
-        y += lineH * 0.6;
-        return;
-      }
-      const x0 = left;
-      // first line of a paragraph: indent
-      const useIndent = !firstLineUsed ? false : indent && i === 0;
-      const xStart = useIndent ? x0 + 28 : x0;
-
-      // Drop cap
-      if (!firstLineUsed && dropCap) {
-        g.font = "bold 56px 'Fraunces', 'Georgia', serif";
-        g.fillStyle = "rgba(160, 50, 12, 0.95)";
-        g.fillText(dropCap, x0, y - 6);
-        g.font = "16px 'Georgia', 'Noto Serif SC', serif";
-        g.fillStyle = "rgba(28, 18, 10, 0.85)";
-        // shift first line right of the drop cap
-        const firstText = line;
-        g.fillText(firstText, x0 + 50, y + 4);
-        firstLineUsed = true;
-        y += lineH;
-        return;
-      }
-
-      g.fillText(line, xStart, y);
-      y += lineH;
-    });
-
-    paintPageNumber(g, pageNo);
-    return textureFromCanvas(c);
-  }
-
-  // Frontispiece — title page inside the book
-  function makeFrontispieceTexture() {
-    const c = document.createElement("canvas");
-    c.width = PAGE_W;
-    c.height = PAGE_H;
-    const g = c.getContext("2d");
-
-    paintPaperBase(g);
-
-    // decorative top rule
-    g.strokeStyle = "rgba(40, 26, 14, 0.5)";
-    g.lineWidth = 1.4;
-    g.beginPath();
-    g.moveTo(80, 110);
-    g.lineTo(PAGE_W - 80, 110);
-    g.stroke();
-
-    // small ornament
-    g.fillStyle = "rgba(160, 50, 12, 0.8)";
-    g.font = "22px serif";
-    g.textAlign = "center";
-    g.fillText("❦", PAGE_W / 2, 130);
-
-    g.fillStyle = "rgba(28, 18, 10, 0.85)";
-    g.textAlign = "center";
-    g.font = "italic 26px 'Fraunces', 'Georgia', serif";
-    g.fillText("ON", PAGE_W / 2, 210);
-    g.font = "bold 60px 'Fraunces', 'Georgia', serif";
-    g.fillText("LIBERTY", PAGE_W / 2, 280);
-
-    g.font = "italic 18px 'Georgia', serif";
-    g.fillStyle = "rgba(60, 40, 24, 0.7)";
-    g.fillText("a treatise", PAGE_W / 2, 320);
-
-    g.fillStyle = "rgba(28, 18, 10, 0.8)";
-    g.font = "20px 'Fraunces', 'Georgia', serif";
-    g.fillText("John Stuart Mill", PAGE_W / 2, 410);
-
-    g.font = "12px 'JetBrains Mono', monospace";
-    g.fillStyle = "rgba(50, 32, 18, 0.6)";
-    g.fillText("London · 1859", PAGE_W / 2, 460);
-
-    // bottom rule
-    g.strokeStyle = "rgba(40, 26, 14, 0.5)";
-    g.lineWidth = 1.4;
-    g.beginPath();
-    g.moveTo(80, PAGE_H - 110);
-    g.lineTo(PAGE_W - 80, PAGE_H - 110);
-    g.stroke();
-    g.fillStyle = "rgba(160, 50, 12, 0.7)";
-    g.font = "18px serif";
-    g.fillText("❦", PAGE_W / 2, PAGE_H - 90);
-
-    paintPageNumber(g, "i");
-    return textureFromCanvas(c);
-  }
-
-  // Chapter opener — "CHAPTER I / INTRODUCTION"
-  function makeChapterOpenerTexture() {
-    const c = document.createElement("canvas");
-    c.width = PAGE_W;
-    c.height = PAGE_H;
-    const g = c.getContext("2d");
-
-    paintPaperBase(g);
-    paintMargins(g);
-
-    g.textAlign = "center";
-    g.fillStyle = "rgba(160, 50, 12, 0.9)";
-    g.font = "italic 22px 'Fraunces', 'Georgia', serif";
-    g.fillText("Chapter I", PAGE_W / 2, 200);
-
-    g.fillStyle = "rgba(28, 18, 10, 0.92)";
-    g.font = "bold 48px 'Fraunces', 'Georgia', serif";
-    g.fillText("INTRODUCTION", PAGE_W / 2, 250);
-
-    // ornament
-    g.strokeStyle = "rgba(160, 50, 12, 0.7)";
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(PAGE_W / 2 - 70, 290);
-    g.lineTo(PAGE_W / 2 + 70, 290);
-    g.stroke();
-    g.fillStyle = "rgba(160, 50, 12, 0.85)";
-    g.font = "16px serif";
-    g.fillText("❦", PAGE_W / 2, 305);
-
-    // short first paragraph
-    g.font = "16px 'Georgia', serif";
-    g.fillStyle = "rgba(28, 18, 10, 0.82)";
-    g.textAlign = "left";
-    const lines = TEXTS.chapter.slice(0, 6);
-    let y = 380;
-    lines.forEach((line) => {
-      g.fillText(line, 90, y);
-      y += 22;
-    });
-
-    paintPageNumber(g, 1);
-    return textureFromCanvas(c);
-  }
-
-  function textureFromCanvas(canvas) {
-    const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     tex.needsUpdate = true;
     return tex;
   }
 
+  function makeTextTexture({
+    text,
+    dropCap = null,
+    pageNo = 1,
+    indent = false,
+    side = "recto",
+    runningHeader = side === "verso"
+      ? "ON LIBERTY"
+      : "CHAPTER I · INTRODUCTION",
+  }) {
+    return createPaintedPageTexture((g) => {
+      paintPaperBase(g);
+      paintMargins(g, side, runningHeader);
+
+      const left = side === "verso" ? 56 : 86;
+      const top = 100;
+      const lineH = 22;
+
+      g.font = "15.5px 'Georgia', 'Noto Serif SC', serif";
+      g.fillStyle = "rgba(28, 18, 10, 0.85)";
+      g.textAlign = "left";
+      g.textBaseline = "top";
+
+      let y = top;
+      let firstLineUsed = !dropCap;
+
+      text.forEach((line, idx) => {
+        if (line === "") {
+          y += lineH * 0.6;
+          return;
+        }
+        const x0 = left;
+        const useIndent = !firstLineUsed ? false : indent && idx === 0;
+        const xStart = useIndent ? x0 + 26 : x0;
+
+        if (!firstLineUsed && dropCap) {
+          g.font = "bold 54px 'Fraunces', 'Georgia', serif";
+          g.fillStyle = "rgba(160, 50, 12, 0.94)";
+          g.fillText(dropCap, x0, y - 6);
+          g.font = "15.5px 'Georgia', 'Noto Serif SC', serif";
+          g.fillStyle = "rgba(28, 18, 10, 0.85)";
+          g.fillText(line, x0 + 48, y + 4);
+          firstLineUsed = true;
+          y += lineH;
+          return;
+        }
+
+        g.fillText(line, xStart, y);
+        y += lineH;
+      });
+
+      paintPageNumber(g, pageNo);
+    });
+  }
+
+  function makeFrontispieceTexture() {
+    return createPaintedPageTexture((g) => {
+      paintPaperBase(g);
+
+      g.strokeStyle = "rgba(40, 26, 14, 0.5)";
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(80, 110);
+      g.lineTo(PAGE_W - 80, 110);
+      g.stroke();
+
+      g.fillStyle = "rgba(160, 50, 12, 0.8)";
+      g.font = "22px serif";
+      g.textAlign = "center";
+      g.fillText("❦", PAGE_W / 2, 130);
+
+      g.fillStyle = "rgba(28, 18, 10, 0.85)";
+      g.font = "italic 26px 'Fraunces', 'Georgia', serif";
+      g.fillText("ON", PAGE_W / 2, 210);
+      g.font = "bold 60px 'Fraunces', 'Georgia', serif";
+      g.fillText("LIBERTY", PAGE_W / 2, 280);
+
+      g.font = "italic 18px 'Georgia', serif";
+      g.fillStyle = "rgba(60, 40, 24, 0.7)";
+      g.fillText("a treatise", PAGE_W / 2, 320);
+
+      g.fillStyle = "rgba(28, 18, 10, 0.8)";
+      g.font = "20px 'Fraunces', 'Georgia', serif";
+      g.fillText("John Stuart Mill", PAGE_W / 2, 410);
+
+      g.font = "12px 'JetBrains Mono', monospace";
+      g.fillStyle = "rgba(50, 32, 18, 0.6)";
+      g.fillText("London · 1859", PAGE_W / 2, 460);
+
+      g.strokeStyle = "rgba(40, 26, 14, 0.5)";
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(80, PAGE_H - 110);
+      g.lineTo(PAGE_W - 80, PAGE_H - 110);
+      g.stroke();
+      g.fillStyle = "rgba(160, 50, 12, 0.7)";
+      g.font = "18px serif";
+      g.fillText("❦", PAGE_W / 2, PAGE_H - 90);
+
+      paintPageNumber(g, "i");
+    });
+  }
+
+  function makeChapterOpenerTexture() {
+    return createPaintedPageTexture((g) => {
+      paintPaperBase(g);
+      paintMargins(g, "recto", "ON LIBERTY");
+
+      g.textAlign = "center";
+      g.fillStyle = "rgba(160, 50, 12, 0.9)";
+      g.font = "italic 22px 'Fraunces', 'Georgia', serif";
+      g.fillText("Chapter I", PAGE_W / 2, 195);
+
+      g.fillStyle = "rgba(28, 18, 10, 0.92)";
+      g.font = "bold 46px 'Fraunces', 'Georgia', serif";
+      g.fillText("INTRODUCTION", PAGE_W / 2, 248);
+
+      g.strokeStyle = "rgba(160, 50, 12, 0.7)";
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(PAGE_W / 2 - 70, 286);
+      g.lineTo(PAGE_W / 2 + 70, 286);
+      g.stroke();
+      g.fillStyle = "rgba(160, 50, 12, 0.85)";
+      g.font = "16px serif";
+      g.fillText("❦", PAGE_W / 2, 304);
+
+      g.font = "15.5px 'Georgia', serif";
+      g.fillStyle = "rgba(28, 18, 10, 0.82)";
+      g.textAlign = "left";
+      g.textBaseline = "top";
+      const lines = TEXTS.chapter.slice(0, 6);
+      let y = 372;
+      lines.forEach((line) => {
+        g.fillText(line, 86, y);
+        y += 22;
+      });
+
+      paintPageNumber(g, 1);
+    });
+  }
+
+  // Striated page-block edge texture (simulates ~80 stacked sheets)
+  function makePageEdgeTexture() {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext("2d");
+
+    const bg = g.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0, "#d7c7a0");
+    bg.addColorStop(0.5, "#e8dab8");
+    bg.addColorStop(1, "#cbb98f");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 256, 256);
+
+    for (let y = 0; y < 256; y += 3) {
+      const shade = 0.08 + Math.random() * 0.14;
+      g.fillStyle =
+        y % 6 === 0
+          ? `rgba(92, 66, 36, ${shade})`
+          : `rgba(255, 248, 232, ${shade * 0.9})`;
+      g.fillRect(0, y, 256, 1.2);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  // Woven headband/tailband cloth texture
+  function makeHeadbandTexture() {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 32;
+    const g = c.getContext("2d");
+    for (let x = 0; x < 128; x += 8) {
+      g.fillStyle = x % 16 === 0 ? "#a83214" : "#d8ad48";
+      g.fillRect(x, 0, 8, 32);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   /* =================================================================
-     Book — lies open and nearly flat on a table. The spine runs
-     front-to-back (world Z) at x = 0. A page turns by rotating about
-     the spine (world Z axis): its fore-edge lifts off the right side,
-     arcs up and over, and settles onto the left side. Pages turn one
-     at a time with eased motion and a soft paper curl, then turn back,
-     so the book reads like it is being leafed through by hand.
+     Book — grounded hardcover volume on the table
      ================================================================= */
   const book = new THREE.Group();
-  book.position.y = -0.02;
+  book.position.set(0, TABLE_Y, 0);
   scene.add(book);
 
-  const PW = 1.0; // page width  (spine → fore-edge)
-  const PD = 1.42; // page depth (front → back)
-  const OPEN = 0.05; // gentle valley so the open book isn't perfectly flat
-
-  // ---------- Leather covers + spine ----------
+  // ---------- Hardcover boards + inner endpapers ----------
   const coverMat = new THREE.MeshStandardMaterial({
     color: 0x3a160c,
-    roughness: 0.82,
+    roughness: 0.84,
     metalness: 0.0,
   });
-  const coverGeo = new THREE.BoxGeometry(PW + 0.06, 0.05, PD + 0.09);
+  const coverW = PW + COVER_OVERHANG;
+  const coverD = PD + COVER_OVERHANG * 2;
+  const coverGeo = new THREE.BoxGeometry(coverW, COVER_H, coverD);
 
   const leftCover = new THREE.Mesh(coverGeo, coverMat);
-  leftCover.position.set(-(PW + 0.06) / 2, -0.06, 0);
-  leftCover.rotation.z = OPEN;
+  leftCover.position.set(-coverW / 2 - 0.008, COVER_H / 2, 0);
   leftCover.castShadow = true;
   leftCover.receiveShadow = true;
   book.add(leftCover);
 
   const rightCover = new THREE.Mesh(coverGeo, coverMat);
-  rightCover.position.set((PW + 0.06) / 2, -0.06, 0);
-  rightCover.rotation.z = -OPEN;
+  rightCover.position.set(coverW / 2 + 0.008, COVER_H / 2, 0);
   rightCover.castShadow = true;
   rightCover.receiveShadow = true;
   book.add(rightCover);
 
-  const spine = new THREE.Mesh(
-    new THREE.BoxGeometry(0.05, 0.07, PD + 0.09),
-    new THREE.MeshStandardMaterial({ color: 0x1a0a04, roughness: 0.85 }),
+  // Inner cream endpaper liners leaving a leather turn-in border
+  const endpaperMat = new THREE.MeshStandardMaterial({
+    color: 0xe3d6b4,
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+  const endpaperGeo = new THREE.PlaneGeometry(PW + 0.015, PD + 0.018);
+  endpaperGeo.rotateX(-Math.PI / 2);
+
+  const leftEndpaper = new THREE.Mesh(endpaperGeo, endpaperMat);
+  leftEndpaper.position.set(-(PW + 0.015) / 2 - 0.004, COVER_H + 0.0006, 0);
+  leftEndpaper.receiveShadow = true;
+  book.add(leftEndpaper);
+
+  const rightEndpaper = new THREE.Mesh(endpaperGeo, endpaperMat);
+  rightEndpaper.position.set((PW + 0.015) / 2 + 0.004, COVER_H + 0.0006, 0);
+  rightEndpaper.receiveShadow = true;
+  book.add(rightEndpaper);
+
+  // Curved dark leather spine cradle under the gutter
+  const spineGeo = new THREE.CylinderGeometry(
+    0.048,
+    0.048,
+    coverD,
+    20,
+    1,
+    true,
+    Math.PI * 0.5,
+    Math.PI,
   );
-  spine.position.set(0, -0.055, 0);
+  spineGeo.rotateX(Math.PI / 2);
+  const spine = new THREE.Mesh(
+    spineGeo,
+    new THREE.MeshStandardMaterial({
+      color: 0x240c06,
+      roughness: 0.86,
+      side: THREE.DoubleSide,
+    }),
+  );
+  spine.scale.set(1, 0.55, 1);
+  spine.position.set(0, COVER_H + 0.002, 0);
   spine.castShadow = true;
+  spine.receiveShadow = true;
   book.add(spine);
 
-  // ---------- Settled page stacks (flat, textured) ----------
-  // These are the bulk of the leaves already read / still to read; the
-  // animated leaves ride on top of them.
-  function makeStack(tex, sign, h, y) {
-    const m = new THREE.Mesh(
-      new THREE.BoxGeometry(PW, h, PD),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 1.0 }),
-    );
-    m.position.set((sign * PW) / 2, y, 0);
-    m.rotation.z = -sign * OPEN;
-    m.castShadow = true;
-    m.receiveShadow = true;
-    book.add(m);
-    return m;
-  }
-  const leftStack = makeStack(
-    makeTextTexture({ text: TEXTS.text3, dropCap: "T", pageNo: 22 }),
-    -1,
-    0.028,
-    -0.014,
-  );
-  const rightStack = makeStack(
-    makeTextTexture({ text: TEXTS.text2, dropCap: "I", pageNo: 23 }),
-    1,
-    0.024,
-    -0.012,
-  );
+  // Woven headbands at top & bottom of spine
+  const headbandTex = makeHeadbandTexture();
+  const headbandMat = new THREE.MeshStandardMaterial({
+    map: headbandTex,
+    roughness: 0.88,
+  });
+  const headbandGeo = new THREE.BoxGeometry(0.056, 0.012, 0.018);
+  const headBandTop = new THREE.Mesh(headbandGeo, headbandMat);
+  headBandTop.position.set(0, COVER_H + GUTTER_HEIGHT - 0.006, -PD / 2 + 0.006);
+  book.add(headBandTop);
 
-  // ---------- Vermilion ribbon bookmark ----------
-  const ribbon = new THREE.Mesh(
-    new THREE.BoxGeometry(0.05, 0.005, 0.66),
-    new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.6 }),
+  const headBandBottom = new THREE.Mesh(headbandGeo, headbandMat);
+  headBandBottom.position.set(
+    0,
+    COVER_H + GUTTER_HEIGHT - 0.006,
+    PD / 2 - 0.006,
   );
-  ribbon.position.set(-0.14, 0.006, 0.18);
+  book.add(headBandBottom);
+
+  // ---------- Shared resting profile (matches leaf shader identically) ----------
+  function smoothstepJS(edge0, edge1, x) {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function restingThetaRight(s) {
+    return 0.34 * Math.exp(-5.2 * s) - 0.095 * smoothstepJS(0.22, 0.95, s);
+  }
+
+  function sampleRestingProfile(steps = 28) {
+    const pts = [{ x: 0, y: COVER_H + GUTTER_HEIGHT }];
+    let px = 0;
+    let py = COVER_H + GUTTER_HEIGHT;
+    const ds = 1 / steps;
+    for (let k = 0; k < steps; k++) {
+      const sMid = (k + 0.5) * ds;
+      const th = restingThetaRight(sMid);
+      px += Math.cos(th) * ds * PW;
+      py += Math.sin(th) * ds * PW;
+      pts.push({ x: px, y: py });
+    }
+    return pts;
+  }
+
+  function makeCurvedStackGeometry(sign) {
+    const steps = 28;
+    const profile = sampleRestingProfile(steps);
+    const halfD = PD / 2;
+    const baseY = COVER_H;
+
+    const positions = [];
+    const uvs = [];
+    const topIndices = [];
+    const sideIndices = [];
+
+    function pushVert(x, y, z, u, v) {
+      positions.push(x, y, z);
+      uvs.push(u, v);
+      return positions.length / 3 - 1;
+    }
+
+    // Group 0: Curved top surface
+    const topGrid = [];
+    for (let i = 0; i <= steps; i++) {
+      const s = i / steps;
+      const pt = profile[i];
+      const wx = sign * pt.x;
+      const wy = pt.y;
+      const uCoord = sign > 0 ? s : 1 - s;
+      const iHead = pushVert(wx, wy, -halfD, uCoord, 1);
+      const iTail = pushVert(wx, wy, halfD, uCoord, 0);
+      topGrid.push([iHead, iTail]);
+    }
+    for (let i = 0; i < steps; i++) {
+      const a = topGrid[i][0];
+      const b = topGrid[i][1];
+      const c = topGrid[i + 1][1];
+      const d = topGrid[i + 1][0];
+      if (sign > 0) {
+        topIndices.push(a, b, d, b, c, d);
+      } else {
+        topIndices.push(a, d, b, b, d, c);
+      }
+    }
+
+    // Group 1: Striated side walls (head, tail, fore-edge, gutter)
+    // Head edge (z = -halfD) & Tail edge (z = +halfD)
+    for (let i = 0; i < steps; i++) {
+      const s0 = i / steps;
+      const s1 = (i + 1) / steps;
+      const p0 = profile[i];
+      const p1 = profile[i + 1];
+      const x0 = sign * p0.x;
+      const x1 = sign * p1.x;
+
+      // Head wall (facing -Z)
+      const h0t = pushVert(x0, p0.y, -halfD, s0 * 2, 1);
+      const h1t = pushVert(x1, p1.y, -halfD, s1 * 2, 1);
+      const h0b = pushVert(x0, baseY, -halfD, s0 * 2, 0);
+      const h1b = pushVert(x1, baseY, -halfD, s1 * 2, 0);
+      if (sign > 0) sideIndices.push(h0t, h1t, h0b, h1t, h1b, h0b);
+      else sideIndices.push(h0t, h0b, h1t, h1t, h0b, h1b);
+
+      // Tail wall (facing +Z)
+      const t0t = pushVert(x0, p0.y, halfD, s0 * 2, 1);
+      const t1t = pushVert(x1, p1.y, halfD, s1 * 2, 1);
+      const t0b = pushVert(x0, baseY, halfD, s0 * 2, 0);
+      const t1b = pushVert(x1, baseY, halfD, s1 * 2, 0);
+      if (sign > 0) sideIndices.push(t0t, t0b, t1t, t1t, t0b, t1b);
+      else sideIndices.push(t0t, t1t, t0b, t1t, t1b, t0b);
+    }
+
+    // Fore-edge wall (at s = 1, facing ±X)
+    const pEnd = profile[steps];
+    const xEnd = sign * pEnd.x;
+    const fht = pushVert(xEnd, pEnd.y, -halfD, 0, 1);
+    const ftt = pushVert(xEnd, pEnd.y, halfD, 2.5, 1);
+    const fhb = pushVert(xEnd, baseY, -halfD, 0, 0);
+    const ftb = pushVert(xEnd, baseY, halfD, 2.5, 0);
+    if (sign > 0) sideIndices.push(fht, ftt, fhb, ftt, ftb, fhb);
+    else sideIndices.push(fht, fhb, ftt, ftt, fhb, ftb);
+
+    // Gutter inner wall (at s = 0, facing ∓X)
+    const pStart = profile[0];
+    const ght = pushVert(0, pStart.y, -halfD, 0, 1);
+    const gtt = pushVert(0, pStart.y, halfD, 2.5, 1);
+    const ghb = pushVert(0, baseY, -halfD, 0, 0);
+    const gtb = pushVert(0, baseY, halfD, 2.5, 0);
+    if (sign > 0) sideIndices.push(ght, ghb, gtt, gtt, ghb, gtb);
+    else sideIndices.push(ght, gtt, ghb, gtt, gtb, ghb);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(positions, 3),
+    );
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex([...topIndices, ...sideIndices]);
+    geo.clearGroups();
+    geo.addGroup(0, topIndices.length, 0);
+    geo.addGroup(topIndices.length, sideIndices.length, 1);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // ---------- 12 distinct page textures ----------
+  const leftBaseTex = makeFrontispieceTexture();
+  const rightBaseTex = makeTextTexture({
+    text: TEXTS.text6,
+    dropCap: "I",
+    pageNo: 11,
+    side: "recto",
+  });
+  const rectoTextures = [
+    makeChapterOpenerTexture(),
+    makeTextTexture({
+      text: TEXTS.chapter,
+      dropCap: "T",
+      pageNo: 3,
+      side: "recto",
+    }),
+    makeTextTexture({
+      text: TEXTS.text2,
+      dropCap: "I",
+      pageNo: 5,
+      side: "recto",
+    }),
+    makeTextTexture({
+      text: TEXTS.text4,
+      dropCap: "T",
+      pageNo: 7,
+      side: "recto",
+    }),
+    makeTextTexture({
+      text: TEXTS.text5,
+      dropCap: "T",
+      pageNo: 9,
+      side: "recto",
+    }),
+  ];
+  const versoTextures = [
+    makeTextTexture({
+      text: TEXTS.text1,
+      dropCap: "H",
+      pageNo: 2,
+      indent: true,
+      side: "verso",
+    }),
+    makeTextTexture({
+      text: TEXTS.text3,
+      dropCap: "T",
+      pageNo: 4,
+      side: "verso",
+    }),
+    makeTextTexture({
+      text: TEXTS.text6,
+      dropCap: "A",
+      pageNo: 6,
+      indent: true,
+      side: "verso",
+    }),
+    makeTextTexture({
+      text: TEXTS.text1,
+      dropCap: "W",
+      pageNo: 8,
+      side: "verso",
+    }),
+    makeTextTexture({
+      text: TEXTS.text4,
+      dropCap: "O",
+      pageNo: 10,
+      indent: true,
+      side: "verso",
+    }),
+  ];
+
+  const pageEdgeTex = makePageEdgeTexture();
+  const stackEdgeMat = new THREE.MeshStandardMaterial({
+    map: pageEdgeTex,
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+
+  const leftStack = new THREE.Mesh(makeCurvedStackGeometry(-1), [
+    new THREE.MeshStandardMaterial({
+      map: leftBaseTex,
+      roughness: 0.98,
+      metalness: 0.0,
+    }),
+    stackEdgeMat,
+  ]);
+  leftStack.castShadow = true;
+  leftStack.receiveShadow = true;
+  book.add(leftStack);
+
+  const rightStack = new THREE.Mesh(makeCurvedStackGeometry(1), [
+    new THREE.MeshStandardMaterial({
+      map: rightBaseTex,
+      roughness: 0.98,
+      metalness: 0.0,
+    }),
+    stackEdgeMat,
+  ]);
+  rightStack.castShadow = true;
+  rightStack.receiveShadow = true;
+  book.add(rightStack);
+
+  // ---------- Draped vermilion silk ribbon bookmark ----------
+  function makeDrapedRibbonGeometry() {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.002, COVER_H + GUTTER_HEIGHT - 0.001, -PD * 0.42),
+      new THREE.Vector3(-0.003, COVER_H + GUTTER_HEIGHT - 0.001, PD * 0.15),
+      new THREE.Vector3(-0.008, COVER_H + GUTTER_HEIGHT - 0.003, PD * 0.49),
+      new THREE.Vector3(-0.024, COVER_H + 0.018, PD * 0.545),
+      new THREE.Vector3(-0.068, 0.004, PD * 0.62),
+      new THREE.Vector3(-0.15, 0.003, PD * 0.72),
+      new THREE.Vector3(-0.24, 0.003, PD * 0.79),
+    ]);
+    const segs = 36;
+    const width = 0.042;
+    const pts = curve.getPoints(segs);
+    const positions = [];
+    const indices = [];
+
+    for (let i = 0; i <= segs; i++) {
+      const p = pts[i];
+      const t = i / segs;
+      const tan = curve.getTangent(t).normalize();
+      const side = new THREE.Vector3(tan.z, 0, -tan.x).normalize();
+      const halfW = width * 0.5;
+      const pL = p.clone().addScaledVector(side, -halfW);
+      const pR = p.clone().addScaledVector(side, halfW);
+      positions.push(pL.x, pL.y, pL.z, pR.x, pR.y, pR.z);
+    }
+    // Swallowtail V-notch tip
+    const tipCenter = pts[segs]
+      .clone()
+      .addScaledVector(curve.getTangent(1).normalize(), -0.024);
+    const tipIdx = positions.length / 3;
+    positions.push(tipCenter.x, tipCenter.y, tipCenter.z);
+
+    for (let i = 0; i < segs - 1; i++) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+    const lastL = (segs - 1) * 2;
+    const lastR = lastL + 1;
+    const endL = segs * 2;
+    const endR = endL + 1;
+    indices.push(lastL, endL, tipIdx, lastL, tipIdx, lastR, lastR, tipIdx, endR);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(positions, 3),
+    );
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const ribbon = new THREE.Mesh(
+    makeDrapedRibbonGeometry(),
+    new THREE.MeshStandardMaterial({
+      color: 0xb8380b,
+      roughness: 0.52,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    }),
+  );
+  ribbon.castShadow = true;
+  ribbon.receiveShadow = true;
   book.add(ribbon);
 
   /* =================================================================
-     Turning-leaf material.
-     The leaf is a finely subdivided plane laid flat, pivoting at the
-     spine. Its UV.x runs 0 (spine) → 1 (fore-edge). We extend the
-     standard PBR shader so the leaf bows upward through its arc and
-     the fore-edge trails slightly, like a real sheet of paper being
-     turned — while still receiving the scene's lights and shadows.
+     Arc-length-preserving physical leaf deformation shader
+     Compiles identically into MeshStandardMaterial and MeshDepthMaterial
+     so turning pages cast crisp, matching curved shadows.
      ================================================================= */
-  function makeLeafMaterial(frontTex, backTex) {
+  const LEAF_DEFORM_COMMON = /* glsl */ `
+    uniform float uProgress;
+    uniform float uDir;
+    uniform float uTwist;
+    uniform float uRightY;
+    uniform float uLeftY;
+    uniform float uTime;
+    uniform float uLeafSeed;
+    uniform float uFlutter;
+
+    float leafTurnEase(float t) {
+      float x = clamp(t, 0.0, 1.0);
+      float w = pow(x, 0.90);
+      return w * w * w * (w * (w * 6.0 - 15.0) + 10.0);
+    }
+
+    float leafThetaR(float s) {
+      return 0.34 * exp(-5.2 * s) - 0.095 * smoothstep(0.22, 0.95, s);
+    }
+
+    vec3 evalLeafPos(float u, float v, out float outAirborne) {
+      float p = clamp(uProgress, 0.0, 1.0);
+      float pv;
+      if (uDir > 0.0) {
+        float lag = uTwist * v;
+        pv = clamp((p - lag) / max(1.0 - uTwist, 0.001), 0.0, 1.0);
+      } else {
+        float rev = 1.0 - p;
+        float lag = uTwist * v;
+        pv = 1.0 - clamp((rev - lag) / max(1.0 - uTwist, 0.001), 0.0, 1.0);
+      }
+
+      float tDir = uDir > 0.0 ? pv : (1.0 - pv);
+      float eq = leafTurnEase(tDir);
+      float q = uDir > 0.0 ? eq : (1.0 - eq);
+
+      float peel = sin(3.14159265 * smoothstep(0.0, 0.42, eq))
+                 * (1.0 - smoothstep(0.18, 0.48, eq));
+      float drag = sin(3.14159265 * smoothstep(0.08, 1.0, eq));
+      outAirborne = max(peel, drag);
+
+      float sideSign = (p < 0.5) ? 1.0 : -1.0;
+      float restMask = 1.0 - smoothstep(0.0, 0.04, sin(3.14159265 * p));
+
+      const int STEPS = 16;
+      float ds = u / float(STEPS);
+      float px = 0.0;
+      float py = 0.0;
+
+      for (int k = 0; k < STEPS; k++) {
+        float s = (float(k) + 0.5) * ds;
+        float thR = leafThetaR(s);
+        float thL = 3.14159265 - thR;
+        float theta = mix(thR, thL, q);
+
+        // Phase A: corner peel-up curl
+        theta += uDir * 0.46 * peel * pow(s, 1.4);
+        // Phase B & C: S-curve air drag & cushioned rolling settle
+        theta += uDir * 0.22 * drag * sin(3.14159265 * s) * (1.0 - s);
+        theta -= uDir * 0.58 * drag * pow(s, 1.35);
+        // Subtle air micro-flutter
+        theta += 0.022 * drag * s * sin(s * 6.5 - eq * 9.0 + uLeafSeed * 6.2831);
+        // Gentle idle corner draft on top resting leaf
+        theta += sideSign * restMask * uFlutter * 0.055 * pow(s, 2.0) * (1.0 - v * 0.7);
+
+        px += cos(theta) * ds * ${PW.toFixed(4)};
+        py += sin(theta) * ds * ${PW.toFixed(4)};
+      }
+
+      float ySpine = mix(uRightY, uLeftY, smoothstep(0.05, 0.95, q))
+                   + 0.005 * sin(3.14159265 * q);
+      float xSpine = (1.0 - 2.0 * q) * 0.003;
+
+      return vec3(xSpine + px, ySpine + py, (0.5 - v) * ${PD.toFixed(4)});
+    }
+  `;
+
+  function makeLeafMaterials(frontTex, backTex, index) {
+    const uniforms = {
+      uProgress: { value: 0 },
+      uDir: { value: 1 },
+      uTwist: { value: 0.18 },
+      uRightY: { value: GUTTER_TOP_Y + (N - 1 - index) * LEAF_GAP },
+      uLeftY: { value: GUTTER_TOP_Y + index * LEAF_GAP },
+      uTime: { value: 0 },
+      uLeafSeed: { value: (index * 0.37 + 0.19) % 1.0 },
+      uFlutter: { value: 0 },
+    };
+
     const mat = new THREE.MeshStandardMaterial({
       map: frontTex,
-      roughness: 1.0,
+      roughness: 0.98,
       metalness: 0.0,
       side: THREE.DoubleSide,
     });
-    const uFlight = { value: 0 }; // 0 at rest, peaks at 1 mid-turn
-    const uBend = { value: 0.16 };
-    const uBackMap = { value: backTex };
+    mat.customProgramCacheKey = () => "book-leaf-pbr-v1";
 
     mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uFlight = uFlight;
-      shader.uniforms.uBend = uBend;
-      shader.uniforms.uBackMap = uBackMap;
+      Object.assign(shader.uniforms, uniforms);
+      shader.uniforms.uBackMap = { value: backTex };
 
       shader.vertexShader = shader.vertexShader
         .replace(
           "#include <common>",
           `
           #include <common>
-          uniform float uFlight;
-          uniform float uBend;
-          varying float vCurl;
+          varying float vLeafU;
+          varying float vAirborne;
+          ${LEAF_DEFORM_COMMON}
+          `,
+        )
+        .replace(
+          "#include <beginnormal_vertex>",
+          `
+          #include <beginnormal_vertex>
+          float _lu0 = clamp(position.x / ${PW.toFixed(4)}, 0.0, 1.0);
+          float _lv0 = clamp(0.5 - position.z / ${PD.toFixed(4)}, 0.0, 1.0);
+          float _eps = 0.008;
+          float _airC = 0.0;
+          float _airU = 0.0;
+          float _airV = 0.0;
+          vec3 _pC = evalLeafPos(_lu0, _lv0, _airC);
+          vec3 _pU = evalLeafPos(min(_lu0 + _eps, 1.0), _lv0, _airU);
+          vec3 _pV = evalLeafPos(_lu0, min(_lv0 + _eps, 1.0), _airV);
+          if (_lu0 + _eps > 1.0) {
+            _pU = _pC - (evalLeafPos(_lu0 - _eps, _lv0, _airU) - _pC);
+          }
+          if (_lv0 + _eps > 1.0) {
+            _pV = _pC - (evalLeafPos(_lu0, _lv0 - _eps, _airV) - _pC);
+          }
+          objectNormal = normalize(cross(_pU - _pC, _pV - _pC));
           `,
         )
         .replace(
           "#include <begin_vertex>",
           `
           #include <begin_vertex>
-          float ux = uv.x;                       // 0 spine → 1 fore-edge
-          float arch = sin(ux * 3.14159265);     // gentle bow, zero at ends
-          float lift = uFlight * uBend * arch;   // page bows up through its arc
-          float droop = uFlight * 0.06 * smoothstep(0.55, 1.0, ux); // edge trails
-          transformed.z += lift - droop;
-          vCurl = lift;
+          transformed = _pC;
+          vLeafU = _lu0;
+          vAirborne = _airC;
           `,
         );
 
@@ -1059,11 +1517,10 @@ function initHero() {
           `
           #include <common>
           uniform sampler2D uBackMap;
-          varying float vCurl;
+          varying float vLeafU;
+          varying float vAirborne;
           `,
         )
-        // Show the (upright) back page when we're looking at the reverse
-        // face, so a turned leaf never reads as mirrored text.
         .replace(
           "#include <map_fragment>",
           `
@@ -1079,126 +1536,296 @@ function initHero() {
         .replace(
           "#include <opaque_fragment>",
           `
-          float shade = 1.0 - 0.18 * smoothstep(0.0, 0.14, vCurl);
-          float spineShade = smoothstep(0.0, 0.06, vMapUv.x);
-          shade *= mix(0.86, 1.0, spineShade);
-          outgoingLight *= shade;
+          float restGutter = mix(0.64, 1.0, smoothstep(0.0, 0.16, vLeafU));
+          float airGutter = mix(0.84, 1.0, smoothstep(0.0, 0.10, vLeafU));
+          float gutterAO = mix(restGutter, airGutter, smoothstep(0.0, 0.5, vAirborne));
+          outgoingLight *= gutterAO;
+          outgoingLight += vec3(0.035, 0.026, 0.012) * vAirborne * smoothstep(0.15, 0.85, vLeafU);
           #include <opaque_fragment>
           `,
         );
-
-      mat.userData.shader = shader;
     };
 
-    mat.userData.uFlight = uFlight;
-    mat.userData.uBend = uBend;
-    return mat;
+    const depthMat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      side: THREE.DoubleSide,
+    });
+    depthMat.customProgramCacheKey = () => "book-leaf-depth-v1";
+    depthMat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          `
+          #include <common>
+          ${LEAF_DEFORM_COMMON}
+          `,
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `
+          #include <begin_vertex>
+          float _lu = clamp(position.x / ${PW.toFixed(4)}, 0.0, 1.0);
+          float _lv = clamp(0.5 - position.z / ${PD.toFixed(4)}, 0.0, 1.0);
+          float _air = 0.0;
+          transformed = evalLeafPos(_lu, _lv, _air);
+          `,
+        );
+    };
+
+    return { mat, depthMat, uniforms };
   }
 
   // ---------- Build the animated leaves ----------
-  // Plane in local XY (x = width, y = depth). Shift so x ∈ [0, PW] with
-  // the spine edge at x = 0, then lay it flat (local +Z → world up) so
-  // rotating its pivot about world Z turns the page over the spine.
-  const segW = 30;
-  const segH = 16;
-  const leafGeo = new THREE.PlaneGeometry(PW, PD, segW, segH);
+  const leafGeo = new THREE.PlaneGeometry(PW, PD, 40, 20);
   leafGeo.translate(PW / 2, 0, 0);
-
-  const N = 5; // leaves that actively turn
-  // Each leaf has a front (recto) and a back (verso) with different
-  // content, so a turned page shows a real facing page, never mirrored.
-  const leafTex = [
-    makeFrontispieceTexture(),
-    makeChapterOpenerTexture(),
-    makeTextTexture({ text: TEXTS.chapter, dropCap: "T", pageNo: 1 }),
-    makeTextTexture({ text: TEXTS.text1, dropCap: "H", pageNo: 4, indent: true }),
-    makeTextTexture({ text: TEXTS.text2, dropCap: "I", pageNo: 6 }),
-    makeTextTexture({ text: TEXTS.text3, dropCap: "T", pageNo: 8 }),
-  ];
+  leafGeo.rotateX(-Math.PI / 2);
 
   const leaves = [];
   for (let i = 0; i < N; i++) {
-    const pivot = new THREE.Group();
-    // tiny per-leaf height so coplanar resting leaves never z-fight
-    pivot.position.set(0, 0.006 + i * 0.0016, 0);
-    book.add(pivot);
-
-    const mat = makeLeafMaterial(leafTex[i], leafTex[i + 1]);
+    const { mat, depthMat, uniforms } = makeLeafMaterials(
+      rectoTextures[i],
+      versoTextures[i],
+      i,
+    );
     const leaf = new THREE.Mesh(leafGeo, mat);
-    leaf.rotation.x = -Math.PI / 2; // lay flat; local +Z → world +Y (up)
+    leaf.customDepthMaterial = depthMat;
     leaf.castShadow = true;
     leaf.receiveShadow = true;
-    pivot.add(leaf);
-
-    leaves.push({ pivot, mat, i });
+    leaf.frustumCulled = false;
+    book.add(leaf);
+    leaves.push({ mesh: leaf, mat, depthMat, uniforms, i });
   }
 
   /* =================================================================
-     Page-turn schedule.
-     A repeating cycle: leaves turn left one by one, hold, then turn
-     back to the right one by one, hold, repeat. Each turn is eased so
-     it accelerates off the page and settles softly on the other side.
+     Stateful interactive page-turn controller
+     - Supports organic auto-play + manual flipNext / flipPrev / pause
+     - Updates live spread readout (#book-spread)
      ================================================================= */
-  const TURN = 1.7; // seconds for a single page to turn
-  const GAP = 0.5; // pause between consecutive turns
-  const HOLD = 1.6; // pause when all pages rest on one side
+  const FORWARD_TURNS = [1.88, 2.02, 1.94, 2.08, 1.92];
+  const FORWARD_GAP = 0.68;
+  const HOLD_END = 2.1;
+  const RETURN_TURN = 1.42;
+  const RETURN_STAGGER = 0.36;
+  const HOLD_START = 1.8;
+  const SPREAD_LABELS = [
+    "On Liberty · p. i–1",
+    "On Liberty · p. 2–3",
+    "On Liberty · p. 4–5",
+    "On Liberty · p. 6–7",
+    "On Liberty · p. 8–9",
+    "On Liberty · p. 10–11",
+  ];
 
-  const events = []; // { i, t0, from, to }  (from/to in 0..1, 0=right 1=left)
-  let cursor = 0;
-  for (let i = 0; i < N; i++) {
-    events.push({ i, t0: cursor, from: 0, to: 1 });
-    cursor += TURN + GAP;
+  const spreadEl = $("#book-spread");
+  const prevBtn = $("#book-prev");
+  const toggleBtn = $("#book-toggle");
+  const nextBtn = $("#book-next");
+
+  const leafCtrl = Array.from({ length: N }, () => ({
+    side: 0,
+    progress: 0,
+    dir: 1,
+    twist: 0.18,
+    anim: null,
+  }));
+
+  let userPaused = false;
+  let manualHold = 0;
+  let autoPhase = "forward"; // "forward" | "holdEnd" | "return" | "holdStart"
+  let autoTimer = 0.6;
+  let nextAutoIdx = 0;
+  let returnDispatched = 0;
+  let lastSpreadIdx = -1;
+
+  function startLeafFlip(i, toSide, dur, twist) {
+    const lc = leafCtrl[i];
+    const from = lc.progress;
+    const dir = toSide === 1 ? 1 : -1;
+    lc.side = toSide;
+    lc.dir = dir;
+    lc.twist = twist;
+    lc.anim = { from, to: toSide, dir, elapsed: 0, dur, twist };
   }
-  cursor += HOLD;
-  for (let i = N - 1; i >= 0; i--) {
-    events.push({ i, t0: cursor, from: 1, to: 0 });
-    cursor += TURN + GAP;
-  }
-  cursor += HOLD;
-  const CYCLE = cursor;
 
-  const perLeaf = Array.from({ length: N }, () => []);
-  events.forEach((e) => perLeaf[e.i].push(e));
-  perLeaf.forEach((arr) => arr.sort((a, b) => a.t0 - b.t0));
-
-  const easeInOut = (x) =>
-    x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-
-  // Returns { a: 0..1 flip amount, flight: 0..1 how airborne }
-  function leafState(i, tc) {
-    const arr = perLeaf[i];
-    let a = arr[0].from; // resting default (right)
-    for (const e of arr) {
-      if (tc < e.t0) break;
-      if (tc < e.t0 + TURN) {
-        const p = easeInOut((tc - e.t0) / TURN);
-        return { a: e.from + (e.to - e.from) * p, flight: Math.sin(p * Math.PI) };
-      }
-      a = e.to;
+  function syncSpreadLabel() {
+    if (!spreadEl) return;
+    let settledLeft = 0;
+    for (let i = 0; i < N; i++) {
+      if (leafCtrl[i].side === 1) settledLeft++;
     }
-    return { a, flight: 0 };
+    if (settledLeft !== lastSpreadIdx) {
+      lastSpreadIdx = settledLeft;
+      spreadEl.textContent = SPREAD_LABELS[settledLeft] || SPREAD_LABELS[0];
+    }
   }
 
-  function updateLeaves(t) {
-    const tc = ((t % CYCLE) + CYCLE) % CYCLE;
-    leaves.forEach((lf) => {
-      const s = leafState(lf.i, tc);
-      lf.pivot.rotation.z = s.a * Math.PI;
-      lf.mat.userData.uFlight.value = s.flight;
+  function flipNext() {
+    manualHold = 3.8;
+    const idx = leafCtrl.findIndex((lc) => lc.side === 0);
+    if (idx !== -1) {
+      startLeafFlip(idx, 1, 1.35, 0.18);
+      nextAutoIdx = idx + 1;
+      autoPhase = nextAutoIdx >= N ? "holdEnd" : "forward";
+      autoTimer = FORWARD_GAP;
+    } else {
+      for (let k = N - 1; k >= 0; k--) {
+        const delayIdx = N - 1 - k;
+        const lc = leafCtrl[k];
+        lc.side = 0;
+        lc.dir = -1;
+        lc.twist = 0.14;
+        lc.anim = {
+          from: lc.progress,
+          to: 0,
+          dir: -1,
+          elapsed: -delayIdx * 0.24,
+          dur: 1.25,
+          twist: 0.14,
+        };
+      }
+      nextAutoIdx = 0;
+      autoPhase = "holdStart";
+      autoTimer = HOLD_START;
+    }
+    syncSpreadLabel();
+    if (reduceMotion) stepLeaves(10);
+  }
+
+  function flipPrev() {
+    manualHold = 3.8;
+    let idx = -1;
+    for (let i = N - 1; i >= 0; i--) {
+      if (leafCtrl[i].side === 1) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx !== -1) {
+      startLeafFlip(idx, 0, 1.35, 0.14);
+      nextAutoIdx = idx;
+      autoPhase = "forward";
+      autoTimer = FORWARD_GAP;
+    } else {
+      startLeafFlip(0, 1, 1.35, 0.18);
+      nextAutoIdx = 1;
+      autoPhase = "forward";
+      autoTimer = FORWARD_GAP;
+    }
+    syncSpreadLabel();
+    if (reduceMotion) stepLeaves(10);
+  }
+
+  function stepLeaves(dt) {
+    // Advance active leaf animations
+    let anyAnimating = false;
+    for (let i = 0; i < N; i++) {
+      const lc = leafCtrl[i];
+      if (lc.anim) {
+        lc.anim.elapsed += dt;
+        if (lc.anim.elapsed >= 0) {
+          const tNorm = Math.min(lc.anim.elapsed / lc.anim.dur, 1);
+          lc.progress = lc.anim.from + (lc.anim.to - lc.anim.from) * tNorm;
+          if (tNorm >= 1) {
+            lc.progress = lc.anim.to;
+            lc.anim = null;
+          }
+        }
+        if (lc.anim) anyAnimating = true;
+      }
+    }
+
+    // Auto-play state machine
+    if (!userPaused && !reduceMotion) {
+      if (manualHold > 0) {
+        manualHold = Math.max(0, manualHold - dt);
+      } else if (!anyAnimating) {
+        autoTimer -= dt;
+        if (autoTimer <= 0) {
+          if (autoPhase === "forward") {
+            if (nextAutoIdx < N) {
+              const dur = FORWARD_TURNS[nextAutoIdx];
+              startLeafFlip(nextAutoIdx, 1, dur, 0.18);
+              nextAutoIdx++;
+              autoTimer = dur + FORWARD_GAP;
+              if (nextAutoIdx >= N) {
+                autoPhase = "holdEnd";
+                autoTimer = dur + HOLD_END;
+              }
+            }
+          } else if (autoPhase === "holdEnd") {
+            autoPhase = "return";
+            returnDispatched = 0;
+            autoTimer = 0;
+          } else if (autoPhase === "return") {
+            for (let i = N - 1; i >= 0; i--) {
+              const stagger = (N - 1 - i) * RETURN_STAGGER;
+              const lc = leafCtrl[i];
+              lc.side = 0;
+              lc.dir = -1;
+              lc.twist = 0.14;
+              lc.anim = {
+                from: lc.progress,
+                to: 0,
+                dir: -1,
+                elapsed: -stagger,
+                dur: RETURN_TURN,
+                twist: 0.14,
+              };
+            }
+            nextAutoIdx = 0;
+            autoPhase = "holdStart";
+            autoTimer = (N - 1) * RETURN_STAGGER + RETURN_TURN + HOLD_START;
+          } else if (autoPhase === "holdStart") {
+            autoPhase = "forward";
+            autoTimer = 0.1;
+          }
+        }
+      }
+    }
+
+    // Push uniforms
+    let topRight = -1;
+    let topLeft = -1;
+    for (let i = 0; i < N; i++) {
+      if (leafCtrl[i].progress <= 0.001 && topRight === -1) topRight = i;
+      if (leafCtrl[i].progress >= 0.999) topLeft = i;
+    }
+
+    const breeze = reduceMotion ? 0 : 0.5 + 0.5 * Math.sin(animTime * 1.15);
+    leaves.forEach((lf, idx) => {
+      const lc = leafCtrl[idx];
+      lf.uniforms.uProgress.value = lc.progress;
+      lf.uniforms.uDir.value = lc.dir;
+      lf.uniforms.uTwist.value = lc.twist;
+      lf.uniforms.uTime.value = animTime;
+      lf.uniforms.uFlutter.value =
+        idx === topRight || idx === topLeft ? breeze : 0;
+    });
+    syncSpreadLabel();
+  }
+
+  // Repaint 12 page textures once web fonts finish loading
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      pagePaintJobs.forEach(({ g, tex, paintFn }) => {
+        paintFn(g);
+        tex.needsUpdate = true;
+      });
+      if (reduceMotion) renderer.render(scene, camera);
     });
   }
 
   /* =================================================================
-     Tiny drifting motes — dust caught in the wind, gives the
-     scene atmosphere and reinforces the gust-of-wind feeling.
+     Tiny drifting motes — dust caught in the warm reading lamp
      ================================================================= */
-  const moteCount = 46;
+  const moteCount = 42;
   const motePos = new Float32Array(moteCount * 3);
   const moteSeed = new Float32Array(moteCount);
   for (let i = 0; i < moteCount; i++) {
-    motePos[i * 3] = (Math.random() - 0.5) * 4;
-    motePos[i * 3 + 1] = Math.random() * 1.5 - 0.2;
-    motePos[i * 3 + 2] = (Math.random() - 0.5) * 3 + 0.5;
+    motePos[i * 3] = (Math.random() - 0.5) * 3.8;
+    motePos[i * 3 + 1] = Math.random() * 1.4 - 0.12;
+    motePos[i * 3 + 2] = (Math.random() - 0.5) * 2.8 + 0.4;
     moteSeed[i] = Math.random();
   }
   const moteGeo = new THREE.BufferGeometry();
@@ -1221,15 +1848,14 @@ function initHero() {
       varying float vSeed;
       void main() {
         vec3 p = position;
-        // gentle horizontal drift (gust from right to left)
-        p.x -= mod(uTime * 0.18 + aSeed * 4.0, 4.0) - 2.0;
+        p.x -= mod(uTime * 0.16 + aSeed * 4.0, 4.0) - 2.0;
         p.x = mod(p.x + 2.0, 4.0) - 2.0;
-        p.y += sin(uTime * 0.5 + aSeed * 12.0) * 0.15;
-        p.z += cos(uTime * 0.4 + aSeed * 8.0) * 0.08;
+        p.y += sin(uTime * 0.48 + aSeed * 12.0) * 0.14;
+        p.z += cos(uTime * 0.36 + aSeed * 8.0) * 0.08;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = (4.0 + aSeed * 5.0) * uPixel * (140.0 / -mv.z);
-        vAlpha = 0.08 + 0.16 * aSeed;
+        gl_PointSize = (3.8 + aSeed * 4.6) * uPixel * (140.0 / -mv.z);
+        vAlpha = 0.07 + 0.14 * aSeed;
         vSeed = aSeed;
       }
     `,
@@ -1241,7 +1867,6 @@ function initHero() {
         vec2 uv = gl_PointCoord - 0.5;
         float d = length(uv);
         float a = smoothstep(0.5, 0.0, d);
-        // slow twinkle so the dust catches the light unevenly
         float twinkle = 0.72 + 0.28 * sin(uTime * 0.9 + vSeed * 24.0);
         gl_FragColor = vec4(vec3(1.0, 0.96, 0.86), a * vAlpha * twinkle);
       }
@@ -1250,14 +1875,66 @@ function initHero() {
   const motes = new THREE.Points(moteGeo, moteMat);
   scene.add(motes);
 
-  // reduced motion: hold one leaf caught mid-turn, the rest at rest
+  // Reduced motion: 2 leaves settled left, 1 leaf caught mid-turn, 2 settled right
   function drawStatic() {
-    leaves.forEach((leaf) => {
-      const mid = leaf.i === 2;
-      leaf.pivot.rotation.z = (mid ? 0.5 : 0) * Math.PI;
-      leaf.mat.userData.uFlight.value = mid ? 1 : 0;
+    leaves.forEach((lf) => {
+      const lc = leafCtrl[lf.i];
+      if (lf.i < 2) {
+        lc.side = 1;
+        lc.progress = 1;
+      } else if (lf.i === 2) {
+        lc.side = 0;
+        lc.progress = 0.46;
+      } else {
+        lc.side = 0;
+        lc.progress = 0;
+      }
+      lf.uniforms.uProgress.value = lc.progress;
+      lf.uniforms.uDir.value = 1;
+      lf.uniforms.uTwist.value = 0.18;
+      lf.uniforms.uFlutter.value = 0;
     });
+    syncSpreadLabel();
     renderer.render(scene, camera);
+  }
+
+  // ---------- Interactive controls ----------
+  const onCanvasClick = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return;
+    const relX = (event.clientX - rect.left) / rect.width;
+    if (relX < 0.48) flipPrev();
+    else flipNext();
+    if (reduceMotion) renderer.render(scene, camera);
+  };
+  canvas.addEventListener("click", onCanvasClick);
+
+  if (prevBtn) {
+    prevBtn.addEventListener("click", () => {
+      flipPrev();
+      if (reduceMotion) renderer.render(scene, camera);
+    });
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      flipNext();
+      if (reduceMotion) renderer.render(scene, camera);
+    });
+  }
+  if (toggleBtn) {
+    if (reduceMotion) {
+      userPaused = true;
+      toggleBtn.setAttribute("aria-pressed", "true");
+      toggleBtn.setAttribute("aria-label", "继续翻页");
+      toggleBtn.textContent = "继续";
+    }
+    toggleBtn.addEventListener("click", () => {
+      userPaused = !userPaused;
+      manualHold = 0;
+      toggleBtn.setAttribute("aria-pressed", String(userPaused));
+      toggleBtn.setAttribute("aria-label", userPaused ? "继续翻页" : "暂停翻页");
+      toggleBtn.textContent = userPaused ? "继续" : "暂停";
+    });
   }
 
   // ---------- Resize ----------
@@ -1268,13 +1945,13 @@ function initHero() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (reduceMotion) drawStatic();
+    if (reduceMotion) renderer.render(scene, camera);
   }
   resize();
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
 
-  // Pause rendering while the hero canvas is off screen
+  // Pause rendering while off screen or tab is hidden
   let isVisible = true;
   const heroIO = new IntersectionObserver(
     (entries) => {
@@ -1284,7 +1961,7 @@ function initHero() {
   );
   heroIO.observe(canvas);
 
-  // Subtle pointer parallax: the camera leans toward the cursor
+  // Subtle pointer parallax
   const parallax = { x: 0, y: 0, tx: 0, ty: 0 };
   const stage = canvas.closest(".hero__stage") || canvas;
   const onPointerMove = (event) => {
@@ -1302,29 +1979,39 @@ function initHero() {
     stage.addEventListener("pointerleave", onPointerLeave);
   }
 
-  // ---------- Main animation loop ----------
-  const start = performance.now();
+  // ---------- Main animation loop (pause-safe dt accumulation) ----------
+  let animTime = 0;
+  let lastNow = performance.now();
+  const onVisibilityChange = () => {
+    lastNow = performance.now();
+  };
+  document.addEventListener("visibilitychange", onVisibilityChange);
+
   function tick(now) {
     if (reduceMotion) return;
     requestAnimationFrame(tick);
-    if (!isVisible) return;
-    const t = (now - start) * 0.001;
-    updateLeaves(t);
-    moteMat.uniforms.uTime.value = t;
-    // barely-there breathing sway so the book feels alive, not spinning
-    book.rotation.y = Math.sin(t * 0.18) * 0.02;
-    book.position.y = -0.02 + Math.sin(t * 0.5) * 0.006;
-    // ease the camera toward the pointer
+    const dt = Math.min((now - lastNow) * 0.001, 0.05);
+    lastNow = now;
+    if (!isVisible || document.hidden) return;
+
+    animTime += dt;
+    stepLeaves(dt);
+    moteMat.uniforms.uTime.value = animTime;
+
+    // Subtle camera breathing + pointer parallax (book stays grounded on table)
     parallax.x += (parallax.tx - parallax.x) * 0.06;
     parallax.y += (parallax.ty - parallax.y) * 0.06;
-    camera.position.x = parallax.x * 0.28;
-    camera.position.y = 1.9 - parallax.y * 0.14;
-    camera.lookAt(0, 0, 0);
+    const breath = Math.sin(animTime * 0.55) * 0.015;
+    camera.position.x = parallax.x * 0.22 + Math.sin(animTime * 0.22) * 0.012;
+    camera.position.y = 1.94 - parallax.y * 0.11 + breath;
+    camera.position.z = 3.22 + breath * 0.5;
+    camera.lookAt(0, 0.02, 0.04);
     renderer.render(scene, camera);
   }
   if (reduceMotion) {
-    renderer.render(scene, camera);
+    drawStatic();
   } else {
+    syncSpreadLabel();
     requestAnimationFrame(tick);
   }
 
@@ -1332,23 +2019,40 @@ function initHero() {
   window.addEventListener("pagehide", () => {
     ro.disconnect();
     heroIO.disconnect();
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    canvas.removeEventListener("click", onCanvasClick);
     stage.removeEventListener("pointermove", onPointerMove);
     stage.removeEventListener("pointerleave", onPointerLeave);
     renderer.dispose();
     [
+      table,
+      ground,
       leftCover,
       rightCover,
+      leftEndpaper,
+      rightEndpaper,
       spine,
+      headBandTop,
+      headBandBottom,
       leftStack,
       rightStack,
       ribbon,
-      ...leaves.map((l) => l.pivot.children[0]),
+      ...leaves.map((l) => l.mesh),
     ].forEach((m) => {
       m.geometry.dispose();
       if (Array.isArray(m.material)) m.material.forEach((mm) => mm.dispose());
       else m.material.dispose();
+      if (m.customDepthMaterial) m.customDepthMaterial.dispose();
     });
-    leafTex.forEach((t) => t.dispose());
+    [
+      tableTex,
+      pageEdgeTex,
+      headbandTex,
+      leftBaseTex,
+      rightBaseTex,
+      ...rectoTextures,
+      ...versoTextures,
+    ].forEach((t) => t.dispose());
     moteGeo.dispose();
     moteMat.dispose();
   });
@@ -1392,7 +2096,38 @@ const DEMOS = {
   mobius: (canvas) => buildMobius(canvas),
 };
 
-/* Demo 1: Particle Nebula — Points + spiral distribution */
+function attachDemoPointer(canvas) {
+  const host = canvas.closest(".demo__stage") || canvas;
+  const ptr = { x: 0, y: 0, tx: 0, ty: 0, hover: 0, hoverTarget: 0 };
+  const onMove = (e) => {
+    const r = host.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    ptr.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+    ptr.ty = -(((e.clientY - r.top) / r.height - 0.5) * 2);
+    ptr.hoverTarget = 1;
+  };
+  const onLeave = () => {
+    ptr.hoverTarget = 0;
+    ptr.tx = 0;
+    ptr.ty = 0;
+  };
+  host.addEventListener("pointermove", onMove, { passive: true });
+  host.addEventListener("pointerleave", onLeave);
+  return {
+    ptr,
+    step() {
+      ptr.x += (ptr.tx - ptr.x) * 0.08;
+      ptr.y += (ptr.ty - ptr.y) * 0.08;
+      ptr.hover += (ptr.hoverTarget - ptr.hover) * 0.08;
+    },
+    detach() {
+      host.removeEventListener("pointermove", onMove);
+      host.removeEventListener("pointerleave", onLeave);
+    },
+  };
+}
+
+/* Demo 1: Particle Nebula — luminous spiral arms + hover gathering */
 function buildNebula(canvas) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -1403,8 +2138,8 @@ function buildNebula(canvas) {
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
-  camera.position.set(0, 0.6, 4.2);
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
+  camera.position.set(0, 0.72, 4.1);
   camera.lookAt(0, 0, 0);
 
   const COUNT = 5000;
@@ -1414,34 +2149,34 @@ function buildNebula(canvas) {
   const sizes = new Float32Array(COUNT);
   const baseAngle = new Float32Array(COUNT);
 
-  const cInk = new THREE.Color(0x181816);
-  const cVermilion = new THREE.Color(0xc2410c);
+  const cVermilion = new THREE.Color(0xea580c);
+  const cAmber = new THREE.Color(0xe5aa58);
   const cPaper = new THREE.Color(0xf6f3ec);
+  const cCool = new THREE.Color(0x8fa1c4);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < COUNT; i++) {
     const arm = i % arms;
     const t = Math.random();
-    const radius = 0.4 + t * 2.2 + (Math.random() - 0.5) * 0.2;
-    const spin = t * Math.PI * 4 + arm * ((Math.PI * 2) / arms);
-    const wobble = (Math.random() - 0.5) * (0.6 - t * 0.5);
-    const x = Math.cos(spin) * radius + wobble;
-    const z = Math.sin(spin) * radius + wobble * 0.6;
-    const y = (Math.random() - 0.5) * (0.25 + (1 - t) * 0.4);
-    positions[i * 3] = x;
-    positions[i * 3 + 1] = y;
-    positions[i * 3 + 2] = z;
+    const radius = 0.25 + t * 2.25 + (Math.random() - 0.5) * 0.18;
+    const spin = t * Math.PI * 4.2 + arm * ((Math.PI * 2) / arms);
+    const wobble = (Math.random() - 0.5) * (0.55 - t * 0.4);
+    positions[i * 3] = Math.cos(spin) * radius + wobble;
+    positions[i * 3 + 1] = (Math.random() - 0.5) * (0.22 + (1 - t) * 0.36);
+    positions[i * 3 + 2] = Math.sin(spin) * radius + wobble * 0.6;
     baseAngle[i] = spin;
 
-    if (t < 0.18) {
-      tmp.copy(cVermilion).lerp(cPaper, t / 0.18);
+    if (t < 0.22) {
+      tmp.copy(cVermilion).lerp(cAmber, t / 0.22);
+    } else if (t < 0.62) {
+      tmp.copy(cAmber).lerp(cPaper, (t - 0.22) / 0.4);
     } else {
-      tmp.copy(cPaper).lerp(cInk, (t - 0.18) / 0.82);
+      tmp.copy(cPaper).lerp(cCool, (t - 0.62) / 0.38);
     }
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
     colors[i * 3 + 2] = tmp.b;
-    sizes[i] = (Math.random() * 0.5 + (1 - t) * 1.2) * 0.04;
+    sizes[i] = (0.45 + Math.random() * 0.65 + (1 - t) * 1.1) * 0.044;
   }
 
   const geo = new THREE.BufferGeometry();
@@ -1453,6 +2188,8 @@ function buildNebula(canvas) {
   const uniforms = {
     uTime: { value: 0 },
     uPixel: { value: renderer.getPixelRatio() },
+    uPointer: { value: new THREE.Vector2(0, 0) },
+    uHover: { value: 0 },
   };
 
   const mat = new THREE.ShaderMaterial({
@@ -1465,18 +2202,28 @@ function buildNebula(canvas) {
       attribute float aAngle;
       uniform float uTime;
       uniform float uPixel;
+      uniform vec2 uPointer;
+      uniform float uHover;
       varying vec3 vColor;
       void main() {
         vColor = color;
-        float spin = aAngle + uTime * 0.12;
+        float spin = aAngle * 0.2 + uTime * 0.14;
         float c = cos(spin), s = sin(spin);
         vec3 p = position;
         p.x = c * position.x - s * position.z;
         p.z = s * position.x + c * position.z;
-        p.y += sin(uTime * 0.6 + aAngle * 2.0) * 0.04;
+        p.y += sin(uTime * 0.65 + aAngle * 2.0) * 0.045;
+
+        // Pointer gathering vortex on hover
+        vec3 target = vec3(uPointer.x * 1.85, uPointer.y * 0.45, -uPointer.y * 1.35);
+        vec3 delta = target - p;
+        float dist = length(delta);
+        float pull = uHover * exp(-dist * 0.65) * 0.72;
+        p += delta * pull;
+
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = aSize * 320.0 * uPixel / -mv.z;
+        gl_PointSize = aSize * (1.0 + pull * 0.45) * 330.0 * uPixel / -mv.z;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -1485,8 +2232,8 @@ function buildNebula(canvas) {
         vec2 uv = gl_PointCoord - 0.5;
         float d = length(uv);
         float a = smoothstep(0.5, 0.0, d);
-        a = pow(a, 2.0);
-        gl_FragColor = vec4(vColor, a);
+        a = pow(a, 1.8);
+        gl_FragColor = vec4(vColor, a * 0.92);
       }
     `,
     vertexColors: true,
@@ -1494,6 +2241,7 @@ function buildNebula(canvas) {
 
   const points = new THREE.Points(geo, mat);
   scene.add(points);
+  const pointer = attachDemoPointer(canvas);
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -1506,12 +2254,16 @@ function buildNebula(canvas) {
   resize();
 
   return {
-    update(t, dt) {
+    update(t) {
+      pointer.step();
       uniforms.uTime.value = t * 0.001;
-      points.rotation.y = t * 0.00015;
+      uniforms.uPointer.value.set(pointer.ptr.x, pointer.ptr.y);
+      uniforms.uHover.value = pointer.ptr.hover;
+      points.rotation.y = t * 0.00014 + pointer.ptr.x * 0.16;
       renderer.render(scene, camera);
     },
     dispose() {
+      pointer.detach();
       geo.dispose();
       mat.dispose();
       renderer.dispose();
@@ -1520,7 +2272,7 @@ function buildNebula(canvas) {
   };
 }
 
-/* Demo 2: Pulsing Crystal — subdivided icosahedron with vertex displacement shader */
+/* Demo 2: Pulsing Crystal — crisp geodesic icosahedron + dual orbital rings */
 function buildCrystal(canvas) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -1532,9 +2284,9 @@ function buildCrystal(canvas) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-  camera.position.set(0, 0, 3.2);
+  camera.position.set(0, 0, 3.35);
 
-  const geo = new THREE.IcosahedronGeometry(1, 24);
+  const geo = new THREE.IcosahedronGeometry(1, 6);
 
   const uniforms = {
     uTime: { value: 0 },
@@ -1550,7 +2302,6 @@ function buildCrystal(canvas) {
       uniform float uTime;
       uniform float uAmp;
       varying float vNoise;
-      // simple pseudo-noise based on normal & time
       float n3(vec3 p){
         return sin(p.x*3.0+uTime)*sin(p.y*3.0+uTime*0.7)*sin(p.z*3.0+uTime*1.3);
       }
@@ -1566,34 +2317,49 @@ function buildCrystal(canvas) {
       uniform vec3 uColor;
       varying float vNoise;
       void main(){
-        float a = 0.55 + 0.45 * (0.5 + 0.5 * vNoise);
+        float a = 0.52 + 0.48 * (0.5 + 0.5 * vNoise);
         vec3 c = mix(uColor, vec3(0.96, 0.95, 0.92), a);
-        gl_FragColor = vec4(c, 0.85);
+        gl_FragColor = vec4(c, 0.88);
       }
     `,
   });
 
-  const mesh = new THREE.Mesh(geo, mat);
-  scene.add(mesh);
+  const group = new THREE.Group();
+  scene.add(group);
 
-  // inner solid with translucent fill
+  const mesh = new THREE.Mesh(geo, mat);
+  group.add(mesh);
+
   const solid = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.92, 3),
+    new THREE.IcosahedronGeometry(0.9, 3),
     new THREE.MeshBasicMaterial({
       color: 0x181816,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.24,
     }),
   );
-  scene.add(solid);
+  group.add(solid);
 
-  // ring accent
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(1.55, 0.005, 8, 200),
-    new THREE.MeshBasicMaterial({ color: 0xc2410c }),
+    new THREE.TorusGeometry(1.5, 0.006, 8, 160),
+    new THREE.MeshBasicMaterial({ color: 0xea580c }),
   );
   ring.rotation.x = Math.PI / 2.5;
-  scene.add(ring);
+  group.add(ring);
+
+  const ring2 = new THREE.Mesh(
+    new THREE.TorusGeometry(1.36, 0.004, 8, 140),
+    new THREE.MeshBasicMaterial({
+      color: 0xf6f3ec,
+      transparent: true,
+      opacity: 0.42,
+    }),
+  );
+  ring2.rotation.x = -Math.PI / 3.2;
+  ring2.rotation.y = Math.PI / 6;
+  group.add(ring2);
+
+  const pointer = attachDemoPointer(canvas);
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -1607,29 +2373,36 @@ function buildCrystal(canvas) {
 
   return {
     update(t) {
+      pointer.step();
       uniforms.uTime.value = t * 0.001;
+      uniforms.uAmp.value = 0.08 + pointer.ptr.hover * 0.05;
       mesh.rotation.y = t * 0.0003;
       mesh.rotation.x = t * 0.00018;
       solid.rotation.x = -mesh.rotation.x * 0.6;
       solid.rotation.y = -mesh.rotation.y * 0.6;
-      solid.rotation.z = -mesh.rotation.z * 0.6;
       ring.rotation.z = t * 0.0004;
+      ring2.rotation.z = -t * 0.00032;
+      group.rotation.y = pointer.ptr.x * 0.32;
+      group.rotation.x = -pointer.ptr.y * 0.24;
       renderer.render(scene, camera);
     },
     dispose() {
+      pointer.detach();
       geo.dispose();
       mat.dispose();
       solid.geometry.dispose();
       solid.material.dispose();
       ring.geometry.dispose();
       ring.material.dispose();
+      ring2.geometry.dispose();
+      ring2.material.dispose();
       renderer.dispose();
     },
     resize,
   };
 }
 
-/* Demo 3: Liquid Wave — high-density plane with custom vertex shader */
+/* Demo 3: Liquid Wave — clean grid + interactive pointer ripples */
 function buildWave(canvas) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -1641,15 +2414,17 @@ function buildWave(canvas) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-  camera.position.set(0, 1.2, 3.2);
+  camera.position.set(0, 1.25, 3.25);
   camera.lookAt(0, 0, 0);
 
-  const geo = new THREE.PlaneGeometry(4, 2.4, 180, 110);
+  const geo = new THREE.PlaneGeometry(4.2, 2.6, 88, 56);
   geo.rotateX(-Math.PI / 2);
 
   const uniforms = {
     uTime: { value: 0 },
-    uColorA: { value: new THREE.Color(0x181816) },
+    uPointer: { value: new THREE.Vector2(0, 0) },
+    uHover: { value: 0 },
+    uColorA: { value: new THREE.Color(0x2a2723) },
     uColorB: { value: new THREE.Color(0xc2410c) },
     uColorC: { value: new THREE.Color(0xf6f3ec) },
   };
@@ -1661,16 +2436,22 @@ function buildWave(canvas) {
     transparent: true,
     vertexShader: /* glsl */ `
       uniform float uTime;
+      uniform vec2 uPointer;
+      uniform float uHover;
       varying float vH;
-      varying vec3 vPos;
       void main(){
         vec3 p = position;
-        float h = sin(p.x * 1.4 + uTime * 0.9) * 0.18
-                + sin(p.z * 1.7 - uTime * 0.7) * 0.14
-                + sin((p.x + p.z) * 2.1 + uTime * 1.2) * 0.06;
+        float h = sin(p.x * 1.4 + uTime * 0.9) * 0.17
+                + sin(p.z * 1.7 - uTime * 0.7) * 0.13
+                + sin((p.x + p.z) * 2.1 + uTime * 1.2) * 0.055;
+
+        // Concentric pointer ripple on hover
+        vec2 wp = vec2(uPointer.x * 1.7, -uPointer.y * 1.0);
+        float d = length(p.xz - wp);
+        h += uHover * sin(d * 7.0 - uTime * 5.2) * exp(-d * 1.15) * 0.16;
+
         p.y += h;
         vH = h;
-        vPos = p;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
     `,
@@ -1679,19 +2460,18 @@ function buildWave(canvas) {
       uniform vec3 uColorB;
       uniform vec3 uColorC;
       varying float vH;
-      varying vec3 vPos;
       void main(){
-        float t = smoothstep(-0.25, 0.25, vH);
+        float t = smoothstep(-0.26, 0.28, vH);
         vec3 c = mix(uColorA, uColorB, t);
-        // rim glow on crest
-        c = mix(c, uColorC, pow(t, 4.0) * 0.6);
-        gl_FragColor = vec4(c, 0.9);
+        c = mix(c, uColorC, pow(t, 3.2) * 0.65);
+        gl_FragColor = vec4(c, 0.92);
       }
     `,
   });
 
   const mesh = new THREE.Mesh(geo, mat);
   scene.add(mesh);
+  const pointer = attachDemoPointer(canvas);
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -1705,11 +2485,16 @@ function buildWave(canvas) {
 
   return {
     update(t) {
+      pointer.step();
       uniforms.uTime.value = t * 0.001;
-      mesh.rotation.z = Math.sin(t * 0.0002) * 0.05;
+      uniforms.uPointer.value.set(pointer.ptr.x, pointer.ptr.y);
+      uniforms.uHover.value = pointer.ptr.hover;
+      mesh.rotation.z = Math.sin(t * 0.0002) * 0.05 + pointer.ptr.x * 0.08;
+      mesh.rotation.x = -pointer.ptr.y * 0.06;
       renderer.render(scene, camera);
     },
     dispose() {
+      pointer.detach();
       geo.dispose();
       mat.dispose();
       renderer.dispose();
@@ -1718,7 +2503,7 @@ function buildWave(canvas) {
   };
 }
 
-/* Demo 4: Möbius Strip — parametric BufferGeometry + rainbow gradient */
+/* Demo 4: Möbius Strip — clean parametric strip + crisp boundary rims */
 function buildMobius(canvas) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -1729,38 +2514,39 @@ function buildMobius(canvas) {
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-  camera.position.set(0, 1.6, 3.4);
+  const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 100);
+  camera.position.set(0, 1.45, 3.35);
   camera.lookAt(0, 0, 0);
 
-  // build parametrics
-  const U = 240,
-    V = 20;
-  const positions = new Float32Array(U * V * 3);
-  const uvs = new Float32Array(U * V * 2);
+  const U = 180;
+  const V = 18;
+  const cols = V + 1;
+  const positions = new Float32Array((U + 1) * cols * 3);
+  const uvs = new Float32Array((U + 1) * cols * 2);
   const indices = [];
 
-  for (let i = 0; i < U; i++) {
-    for (let j = 0; j < V; j++) {
-      const u = (i / U) * Math.PI * 2;
-      const v = (j / V - 0.5) * 0.6;
-      const x = (1 + v * 0.5 * Math.cos(u / 2)) * Math.cos(u);
-      const y = (1 + v * 0.5 * Math.cos(u / 2)) * Math.sin(u);
-      const z = v * 0.5 * Math.sin(u / 2);
-      const idx = (i * V + j) * 3;
-      positions[idx] = x * 1.1;
-      positions[idx + 1] = z * 1.1;
-      positions[idx + 2] = y * 1.1;
-      uvs[(i * V + j) * 2] = i / U;
-      uvs[(i * V + j) * 2 + 1] = j / V;
+  for (let i = 0; i <= U; i++) {
+    const u = (i / U) * Math.PI * 2;
+    for (let j = 0; j <= V; j++) {
+      const v = (j / V - 0.5) * 0.68;
+      const r = 1.0 + v * 0.5 * Math.cos(u * 0.5);
+      const x = r * Math.cos(u);
+      const y = r * Math.sin(u);
+      const z = v * 0.5 * Math.sin(u * 0.5);
+      const idx = (i * cols + j) * 3;
+      positions[idx] = x * 1.08;
+      positions[idx + 1] = z * 1.08;
+      positions[idx + 2] = y * 1.08;
+      uvs[(i * cols + j) * 2] = i / U;
+      uvs[(i * cols + j) * 2 + 1] = j / V;
     }
   }
   for (let i = 0; i < U; i++) {
     for (let j = 0; j < V; j++) {
-      const a = i * V + j;
-      const b = ((i + 1) % U) * V + j;
-      const c = ((i + 1) % U) * V + ((j + 1) % V);
-      const d = i * V + ((j + 1) % V);
+      const a = i * cols + j;
+      const b = (i + 1) * cols + j;
+      const c = (i + 1) * cols + (j + 1);
+      const d = i * cols + (j + 1);
       indices.push(a, b, d, b, c, d);
     }
   }
@@ -1781,11 +2567,12 @@ function buildMobius(canvas) {
   const mat = new THREE.ShaderMaterial({
     uniforms,
     side: THREE.DoubleSide,
-    transparent: false,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
+      varying vec3 vNorm;
       void main(){
         vUv = uv;
+        vNorm = normalize(normalMatrix * normal);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -1795,7 +2582,7 @@ function buildMobius(canvas) {
       uniform vec3 uVermilion;
       uniform vec3 uPaper;
       varying vec2 vUv;
-      // hsv→rgb
+      varying vec3 vNorm;
       vec3 hsv2rgb(vec3 c){
         vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
         vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
@@ -1804,28 +2591,46 @@ function buildMobius(canvas) {
       void main(){
         float t = vUv.x + uTime * 0.06;
         float s = sin(t * 6.2831) * 0.5 + 0.5;
-        vec3 hue = hsv2rgb(vec3(t, 0.65, 1.0));
-        // bias toward warm palette so it sits on the page
-        vec3 c = mix(uInk, hue, 0.7);
-        c = mix(c, uVermilion, smoothstep(0.4, 0.55, s) * 0.6);
-        gl_FragColor = vec4(c, 1.0);
+        vec3 hue = hsv2rgb(vec3(t, 0.62, 0.96));
+        vec3 c = mix(uInk, hue, 0.68);
+        c = mix(c, uVermilion, smoothstep(0.4, 0.55, s) * 0.58);
+        vec3 n = gl_FrontFacing ? vNorm : -vNorm;
+        float light = 0.68 + 0.36 * max(dot(n, normalize(vec3(0.4, 0.8, 0.5))), 0.0);
+        float edgeGlow = smoothstep(0.36, 0.5, abs(vUv.y - 0.5)) * 0.16;
+        gl_FragColor = vec4(mix(c * light, uPaper, edgeGlow), 1.0);
       }
     `,
   });
 
-  const mesh = new THREE.Mesh(geo, mat);
-  scene.add(mesh);
+  const group = new THREE.Group();
+  scene.add(group);
 
-  // edge wireframe
-  const edges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(geo, 18),
-    new THREE.LineBasicMaterial({
-      color: 0xf6f3ec,
-      transparent: true,
-      opacity: 0.35,
-    }),
-  );
-  scene.add(edges);
+  const mesh = new THREE.Mesh(geo, mat);
+  group.add(mesh);
+
+  // Two crisp boundary rim lines (j = 0 and j = V)
+  function makeBoundaryRim(jIndex) {
+    const pts = [];
+    for (let i = 0; i <= U; i++) {
+      const idx = (i * cols + jIndex) * 3;
+      pts.push(
+        new THREE.Vector3(positions[idx], positions[idx + 1], positions[idx + 2]),
+      );
+    }
+    return new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({
+        color: 0xf6f3ec,
+        transparent: true,
+        opacity: 0.55,
+      }),
+    );
+  }
+  const rimA = makeBoundaryRim(0);
+  const rimB = makeBoundaryRim(V);
+  group.add(rimA, rimB);
+
+  const pointer = attachDemoPointer(canvas);
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -1839,16 +2644,20 @@ function buildMobius(canvas) {
 
   return {
     update(t) {
+      pointer.step();
       uniforms.uTime.value = t * 0.001;
-      mesh.rotation.z = t * 0.0002;
-      edges.rotation.copy(mesh.rotation);
+      group.rotation.y = t * 0.00022 + pointer.ptr.x * 0.35;
+      group.rotation.x = pointer.ptr.y * 0.25;
       renderer.render(scene, camera);
     },
     dispose() {
+      pointer.detach();
       geo.dispose();
       mat.dispose();
-      edges.geometry.dispose();
-      edges.material.dispose();
+      rimA.geometry.dispose();
+      rimA.material.dispose();
+      rimB.geometry.dispose();
+      rimB.material.dispose();
       renderer.dispose();
     },
     resize,
@@ -1868,13 +2677,15 @@ function setupShowcase() {
   function loop(now) {
     const dt = now - last;
     last = now;
-    active.forEach((ctx) => {
-      try {
-        ctx.update(now, dt);
-      } catch (e) {
-        console.error("showcase update failed", e);
-      }
-    });
+    if (!document.hidden) {
+      active.forEach((ctx) => {
+        try {
+          ctx.update(now, dt);
+        } catch (e) {
+          console.error("showcase update failed", e);
+        }
+      });
+    }
     raf = active.size ? requestAnimationFrame(loop) : 0;
   }
 
@@ -1928,15 +2739,53 @@ function setupShowcase() {
     { rootMargin: "200px 0px", threshold: 0.05 },
   );
   cards.forEach((c) => io.observe(c));
+
+  window.addEventListener("pagehide", () => {
+    io.disconnect();
+    if (raf) cancelAnimationFrame(raf);
+    active.forEach((ctx) => {
+      ctx.ro.disconnect();
+      ctx.dispose();
+    });
+    active.clear();
+  });
 }
 
-/* ---------- Topbar shadow on scroll ---------- */
+/* ---------- Topbar shadow, reading progress & scrollspy ---------- */
 function setupTopbar() {
   const topbar = $(".topbar");
-  if (!topbar) return;
+  const navLinks = $$(".nav a");
+  const sections = navLinks
+    .map((a) => ({
+      link: a,
+      target: $(a.getAttribute("href")),
+    }))
+    .filter((item) => item.target);
+
   let ticking = false;
   const update = () => {
-    topbar.classList.toggle("is-scrolled", window.scrollY > 8);
+    const sy = window.scrollY;
+    if (topbar) topbar.classList.toggle("is-scrolled", sy > 8);
+
+    const maxScroll =
+      document.documentElement.scrollHeight - window.innerHeight;
+    const progress =
+      maxScroll > 0 ? Math.max(0, Math.min(1, sy / maxScroll)) : 0;
+    document.documentElement.style.setProperty("--scroll", progress.toFixed(4));
+
+    let currentId = "";
+    const probe = sy + 140;
+    for (const { target } of sections) {
+      if (target.offsetTop <= probe) currentId = target.id;
+    }
+    sections.forEach(({ link, target }) => {
+      if (target.id === currentId) {
+        link.setAttribute("aria-current", "location");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
+
     ticking = false;
   };
   window.addEventListener(

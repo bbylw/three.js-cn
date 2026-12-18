@@ -11,7 +11,9 @@
       content="three.js 是一款易用、轻量、跨浏览器的 JavaScript 3D 库。本页收录示例、文档、手册、Wiki 与社区入口。"
     />
     <link rel="canonical" href="https://threejs.ndjp.net/" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="three.js 中文展示页" />
     <meta property="og:url" content="https://threejs.ndjp.net/" />
     <meta property="og:title" content="three.js — 跨浏览器 3D 库的现代入口" />
     <meta
@@ -54,10 +56,19 @@
         }
       }
     </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "three.js 中文展示页",
+        "url": "https://threejs.ndjp.net/",
+        "inLanguage": "zh-CN",
+        "description": "three.js 是一款易用、轻量、跨浏览器的 JavaScript 3D 库。本页收录示例、文档、手册、Wiki 与社区入口。"
+      }
+    </script>
   </head>
   <body>
     <a class="skip-link" href="#top">跳到主要内容</a>
-    <div class="grain" aria-hidden="true"></div>
 
     <header class="topbar" data-reveal>
       <div class="topbar__inner">
@@ -86,6 +97,7 @@
         </a>
         <nav class="nav" aria-label="主导航">
           <a href="#features">特性</a>
+          <a href="#showcase">演示</a>
           <a href="#code">代码</a>
           <a href="#resources">资源</a>
           <a href="#start">快速开始</a>
@@ -94,6 +106,7 @@
           <span class="mono">v0.187.0</span>
         </div>
       </div>
+      <div class="topbar__progress" aria-hidden="true"></div>
     </header>
 
     <main id="top" tabindex="-1">
@@ -116,31 +129,76 @@
             </div>
           </div>
           <div class="hero__stage" aria-label="实时 three.js 翻书动画">
-            <canvas
-              id="hero-canvas"
-              role="img"
-              aria-label="翻动的古朴精装书"
-            ></canvas>
-            <div class="hero__caption mono">page · spine · ribbon · turn</div>
+            <div class="hero__frame">
+              <canvas
+                id="hero-canvas"
+                role="img"
+                aria-label="翻动的古朴精装书，可点击翻页"
+              ></canvas>
+            </div>
+            <div class="hero__bar">
+              <span class="hero__caption mono" id="book-spread" aria-live="polite"
+                >On Liberty · p. i–1</span
+              >
+              <div class="hero__controls" role="group" aria-label="翻书动画控制">
+                <button
+                  class="hero__ctrl"
+                  type="button"
+                  id="book-prev"
+                  aria-label="翻回上一页"
+                >
+                  ←
+                </button>
+                <button
+                  class="hero__ctrl"
+                  type="button"
+                  id="book-toggle"
+                  aria-label="暂停翻页"
+                  aria-pressed="false"
+                >
+                  暂停
+                </button>
+                <button
+                  class="hero__ctrl"
+                  type="button"
+                  id="book-next"
+                  aria-label="翻到下一页"
+                >
+                  →
+                </button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="rule" aria-hidden="true"></div>
       </section>
 
       <!-- FEATURES -->
-      <section class="features" id="features" data-reveal>
+      <section
+        class="features"
+        id="features"
+        aria-labelledby="features-heading"
+        data-reveal
+      >
         <div class="section-head">
           <p class="eyebrow">№ 02 &nbsp;·&nbsp; 核心特性</p>
-          <h2 class="section-title">四件它擅长的事。</h2>
+          <h2 class="section-title" id="features-heading">四件它擅长的事。</h2>
         </div>
         <div class="features__grid" id="features-grid"></div>
       </section>
 
       <!-- SHOWCASE -->
-      <section class="showcase" id="showcase" data-reveal>
+      <section
+        class="showcase"
+        id="showcase"
+        aria-labelledby="showcase-heading"
+        data-reveal
+      >
         <div class="section-head">
           <p class="eyebrow">№ 03 &nbsp;·&nbsp; 视觉作品</p>
-          <h2 class="section-title">四个由 three.js 驱动的实时演示。</h2>
+          <h2 class="section-title" id="showcase-heading">
+            四个由 three.js 驱动的实时演示。
+          </h2>
           <p class="section-sub">
             点阵星云、脉冲晶体、液态水波、莫比乌斯带 —— 全部由
             <span class="mono">r187</span> 的 WebGL
@@ -151,10 +209,15 @@
       </section>
 
       <!-- CODE -->
-      <section class="code" id="code" data-reveal>
+      <section
+        class="code"
+        id="code"
+        aria-labelledby="code-heading"
+        data-reveal
+      >
         <div class="section-head">
           <p class="eyebrow">№ 04 &nbsp;·&nbsp; 30 秒示例</p>
-          <h2 class="section-title">一段最小可运行代码。</h2>
+          <h2 class="section-title" id="code-heading">一段最小可运行代码。</h2>
           <p class="section-sub">
             创建一个场景、相机与几何立方体，附加到
             <span class="mono">document.body</span>，然后逐帧播放动画。
@@ -188,12 +251,12 @@
           </div>
           <pre class="code__body" id="code-block"></pre>
           <figcaption class="code__meta">
-            <a
-              class="link-underline"
-              href="https://jsfiddle.net/w43x5Lgh/"
-              target="_blank"
-              rel="noopener"
-            >
+              <a
+                class="link-underline"
+                href="https://jsfiddle.net/w43x5Lgh/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
               <span>在 JSFiddle 打开</span>
               <svg
                 viewBox="0 0 24 24"
@@ -211,19 +274,33 @@
       </section>
 
       <!-- RESOURCES -->
-      <section class="resources" id="resources" data-reveal>
+      <section
+        class="resources"
+        id="resources"
+        aria-labelledby="resources-heading"
+        data-reveal
+      >
         <div class="section-head">
           <p class="eyebrow">№ 05 &nbsp;·&nbsp; 资源目录</p>
-          <h2 class="section-title">八扇门，通向 three.js。</h2>
+          <h2 class="section-title" id="resources-heading">
+            八扇门，通向 three.js。
+          </h2>
         </div>
         <div class="resources__grid" id="resources-grid"></div>
       </section>
 
       <!-- GET STARTED -->
-      <section class="cta" id="start" data-reveal>
+      <section
+        class="cta"
+        id="start"
+        aria-labelledby="start-heading"
+        data-reveal
+      >
         <div class="section-head">
           <p class="eyebrow">№ 06 &nbsp;·&nbsp; 快速开始</p>
-          <h2 class="section-title">克隆仓库，几分钟内启动。</h2>
+          <h2 class="section-title" id="start-heading">
+            克隆仓库，几分钟内启动。
+          </h2>
           <p class="section-sub">
             完整历史约 2GB。使用
             <span class="mono">--depth=1</span> 可显著减小下载体积。
@@ -256,21 +333,21 @@
             class="badge"
             href="https://www.npmjs.com/package/three"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             >NPM <span class="badge__v">v0.187.0</span></a
           >
           <a
             class="badge"
             href="https://bundlephobia.com/result?p=three"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             >GZIP <span class="badge__v">≈ 160 KB</span></a
           >
           <a
             class="badge"
             href="https://github.com/mrdoob/three.js/releases"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             >RELEASES <span class="badge__v">r187</span></a
           >
         </div>
@@ -284,14 +361,16 @@
           <a
             href="https://github.com/mrdoob/three.js"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             >GitHub</a
           >
-          <a href="https://threejs.org" target="_blank" rel="noopener">官网</a>
+          <a href="https://threejs.org" target="_blank" rel="noopener noreferrer"
+            >官网</a
+          >
           <a
             href="https://github.com/mrdoob/three.js/releases"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             >更新日志</a
           >
         </div>
@@ -300,16 +379,19 @@
           <a
             href="https://discourse.threejs.org/"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             >论坛</a
           >
           <a
             href="https://stackoverflow.com/questions/tagged/three.js"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             >Stack Overflow</a
           >
-          <a href="https://discord.gg/56GBJwAnUS" target="_blank" rel="noopener"
+          <a
+            href="https://discord.gg/56GBJwAnUS"
+            target="_blank"
+            rel="noopener noreferrer"
             >Discord</a
           >
         </div>
