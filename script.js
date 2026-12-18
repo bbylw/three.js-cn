@@ -423,7 +423,7 @@ function initHero() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.82;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
@@ -1074,13 +1074,13 @@ function initHero() {
           `,
         )
         .replace(
-          "#include <output_fragment>",
+          "#include <opaque_fragment>",
           `
           float shade = 1.0 - 0.16 * smoothstep(0.0, 0.14, vCurl);
-          float spineShade = smoothstep(0.0, 0.06, vUv.x);
+          float spineShade = smoothstep(0.0, 0.06, vMapUv.x);
           shade *= mix(0.88, 1.0, spineShade);
           outgoingLight *= shade;
-          #include <output_fragment>
+          #include <opaque_fragment>
           `,
         );
 
@@ -1327,7 +1327,7 @@ function renderShowcase() {
 
 /* ---------- Showcase scene builders ----------
    Each builder receives (canvas, ctx) and returns { update, dispose, resize }.
-   All keep within r185 public API: BufferGeometry, ShaderMaterial, etc.
+   All keep within r187 public API: BufferGeometry, ShaderMaterial, etc.
 */
 const reduceMotion = window.matchMedia(
   "(prefers-reduced-motion: reduce)",
